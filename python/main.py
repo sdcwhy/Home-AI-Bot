@@ -30,7 +30,7 @@ from arduino.app_utils import App  # noqa: E402
 from fastapi.responses import JSONResponse, StreamingResponse  # noqa: E402
 
 # ============ 配置（App Lab 不能传启动参数，要调整就改这里）============
-CAMERA_INDEX = 0           # UNO Q 上 /dev/video2 是 Camera；/dev/video0、/dev/video1 是 Venus 解码器 / 编码器
+CAMERA_INDEX = 2           # UNO Q 上 /dev/video2 是 Camera；/dev/video0、/dev/video1 是 Venus 解码器 / 编码器
 FRAME_WIDTH = 640          # 摄像头采集分辨率（MJPG 640x480 已验证）
 FRAME_HEIGHT = 480
 FACE_MAX_FPS = 0           # 人脸推理上限（次/秒），0 = 不限

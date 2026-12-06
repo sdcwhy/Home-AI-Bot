@@ -1,24 +1,19 @@
 """机器人链路：AI 大脑 (QRB2210) <-> 电机大脑 (HOME_AI_BOT, STM32U585) + HAOS/MQTT。
 
-- 串口: 命令整行下发 (F 500 / A 1 90 30 / JS 300 / S ...)，每 2s 自动发 I 刷新状态
-  设备名: ROBOT_SERIAL 非空则直接用；为空则自动探测 (对每个 /dev/tty* 发 I,
-  回 === HOME_AI_BOT / 最小距离 的那个就是, 同 tools/probe_link.py)
+- 脑间链路: 命令整行下发 (F 500 / A 1 90 30 / JS 300 / S ...)，每 2s 自动发 I 刷新状态
+  默认走 arduino-router 的 MCU monitor 代理: TCP 127.0.0.1:7500 (直连 STM32U585 串口,
+  已实测命中 HOME_AI_BOT 状态块)。可用 ROBOT_TCP_HOST/ROBOT_TCP_PORT 改。
 - MQTT: HAOS 192.168.1.14:1883 (sdcwhy/cdcatest)
   订阅 homeai/cmd -> 写串口; 上行 homeai/log (全部行) + homeai/sensor/* (retained)
   + homeassistant 自动发现 (6 sensor + LWT homeai/status) — HAOS 侧零配置
 - Socket.IO: 网页 robot_cmd 下发; 上行 robot_log / robot_state
 """
 
-import glob
 import json
 import re
+import socket
 import threading
 import time
-
-try:
-    import serial
-except ImportError:
-    serial = None
 
 try:
     import paho.mqtt.client as pmqtt
@@ -26,8 +21,13 @@ except ImportError:
     pmqtt = None
 
 # ---------------- 配置 ----------------
-ROBOT_SERIAL = ""            # 脑间链路设备名, 空 = 自动探测
-ROBOT_BAUD = 115200
+# 脑间链路 = arduino-router 的 MCU monitor 代理 (QRB2210 <-> STM32U585, /dev/ttyHS1 @115200)
+# 按运行环境依次尝试: 宿主 127.0.0.1 / 容器内 docker 网关 172.17.0.1 / 板子 LAN IP
+ROBOT_LINK_CANDIDATES = [
+    ("127.0.0.1", 7500),
+    ("172.17.0.1", 7500),
+    ("192.168.1.30", 7500),
+]
 MQTT_BROKER = "192.168.1.14"
 MQTT_PORT = 1883
 MQTT_USER = "sdcwhy"
@@ -41,8 +41,8 @@ STATE_HB_SEC = 5.0
 class RobotLink:
     def __init__(self, emit):
         self.emit = emit          # emit(event, data) -> 网页广播
-        self.ser = None
-        self.ser_lock = threading.Lock()
+        self.link = None          # socket 到 127.0.0.1:7500 (arduino-router monitor 代理)
+        self.link_lock = threading.Lock()
         self.mqtt = None
         self.mqtt_ok = False
         self.state = {"distance": None, "threshold": 100, "blocked": False,
@@ -50,74 +50,51 @@ class RobotLink:
         self._cmd_q = []          # 待发命令 (MQTT/网页来源统一走这里)
         self._cmd_q_lock = threading.Lock()
 
-    # ---------------- 串口 ----------------
-    def _candidates(self):
-        out = []
-        for p in glob.glob("/dev/tty*"):
-            n = p.rsplit("/", 1)[-1]
-            if n.startswith(("ttyS", "ttyACM", "ttyUSB", "ttyMSM")):
-                out.append(p)
-        return sorted(out)
-
-    def detect_link(self):
-        """I-ping 自动找脑间链路 (同 tools/probe_link.py)"""
-        if serial is None:
-            print("[robot] 缺 pyserial, 串口禁用 (pip3 install pyserial)")
-            return None
-        for port in self._candidates():
+    # ---------------- 脑间链路 (TCP -> arduino-router monitor 代理) ----------------
+    def _open_link(self):
+        for host, port in ROBOT_LINK_CANDIDATES:
             try:
-                s = serial.Serial(port, ROBOT_BAUD, timeout=1.0)
-                time.sleep(0.3)
-                try:
-                    s.reset_input_buffer()
-                except Exception:
-                    pass
-                s.write(b"I\r\n")
-                time.sleep(0.8)
-                rx = s.read(s.in_waiting)
-                s.close()
-                if b"HOME_AI_BOT" in rx or "距离".encode() in rx:
-                    print(f"[robot] 脑间链路 = {port} (I 命中)", flush=True)
-                    return port
+                s = socket.create_connection((host, port), timeout=5)
+                s.settimeout(0.5)
+                with self.link_lock:
+                    self.link = s
+                print(f"[robot] 脑间链路已连接 {host}:{port} (arduino-router MCU monitor 代理)", flush=True)
+                return True
             except Exception:
-                pass
-        print("[robot] 未找到脑间链路 (可先跑 tools/probe_link.py 排查)", flush=True)
-        return None
-
-    def _open_serial(self):
-        port = ROBOT_SERIAL or self.detect_link()
-        if not port or serial is None:
-            return False
-        try:
-            s = serial.Serial(port, ROBOT_BAUD, timeout=0.5)
-            with self.ser_lock:
-                self.ser = s
-            print(f"[robot] 串口已连接 {port} @{ROBOT_BAUD}", flush=True)
-            return True
-        except Exception as e:
-            print(f"[robot] 串口打开失败 {port}: {e}", flush=True)
-            return False
+                continue
+        print(f"[robot] 脑间链路全部候选连接失败: {ROBOT_LINK_CANDIDATES}", flush=True)
+        return False
 
     def _read_loop(self):
+        buf = b""
         while True:
-            with self.ser_lock:
-                s = self.ser
+            with self.link_lock:
+                s = self.link
             if s is None:
                 time.sleep(2)
-                if not self._open_serial():
+                if not self._open_link():
                     continue
                 continue
             try:
-                line = s.readline()
+                chunk = s.recv(4096)
+            except socket.timeout:
+                continue
             except Exception:
-                print("[robot] 串口断开, 2s 后重连", flush=True)
+                print("[robot] 链路断开, 2s 后重连", flush=True)
                 time.sleep(2)
                 continue
-            if not line:
+            if not chunk:
+                print("[robot] 链路对端关闭, 2s 后重连", flush=True)
+                time.sleep(2)
                 continue
-            text = line.decode("utf-8", "replace").strip()
-            if text:
-                self._on_line(text)
+            buf += chunk
+            i = buf.find(b"\n")
+            while i >= 0:
+                text = buf[:i].decode("utf-8", "replace").strip()
+                buf = buf[i + 1:]
+                if text:
+                    self._on_line(text)
+                i = buf.find(b"\n")
 
     def _on_line(self, line):
         self.emit("robot_log", {"line": line})
@@ -173,14 +150,14 @@ class RobotLink:
         cmd = cmd.strip()
         if not cmd:
             return False
-        with self.ser_lock:
-            if self.ser is not None:
+        with self.link_lock:
+            if self.link is not None:
                 try:
-                    self.ser.write((cmd + "\n").encode())
+                    self.link.sendall((cmd + "\n").encode())
                     self._tell(f"<< {cmd}")
                     return True
                 except Exception as e:
-                    print(f"[robot] 串口写失败: {e}", flush=True)
+                    print(f"[robot] 链路写失败: {e}", flush=True)
         with self._cmd_q_lock:
             self._cmd_q.append(cmd)
             self._cmd_q = self._cmd_q[-20:]
@@ -195,12 +172,12 @@ class RobotLink:
     def _cmd_flush(self):
         with self._cmd_q_lock:
             q, self._cmd_q = self._cmd_q, []
-        with self.ser_lock:
-            s = self.ser
+        with self.link_lock:
+            s = self.link
             if s is None or not q:
                 return
             try:
-                s.write(("\n".join(q) + "\n").encode())
+                s.sendall(("\n".join(q) + "\n").encode())
             except Exception:
                 pass
 
@@ -213,13 +190,13 @@ class RobotLink:
         while True:
             time.sleep(0.5)
             now = time.time()
-            with self.ser_lock:
-                s = self.ser
+            with self.link_lock:
+                s = self.link
             if s is not None:
                 if now - last_i >= I_POLL_SEC:
                     last_i = now
                     try:
-                        s.write(b"I\n")
+                        s.sendall(b"I\n")
                     except Exception:
                         pass
             if now - last_hb >= STATE_HB_SEC:
@@ -231,7 +208,7 @@ class RobotLink:
 
     def snapshot(self):
         d = dict(self.state)
-        d["serial"] = self.ser is not None
+        d["serial"] = self.link is not None
         d["mqtt"] = self.mqtt_ok
         return d
 
