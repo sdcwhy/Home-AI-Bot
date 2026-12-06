@@ -1,0 +1,137 @@
+"""Home AI Bot（基于边缘 AI 的家庭助理智能机器人，App Lab）。
+
+摄像头、AI 推理、健康逻辑、网页都在这一个 App Lab 应用里：
+- WebUI（官方 brick）托管 assets/ 页面，页面和 Python 用 Socket.IO 通信
+- 画面走 MJPEG：GET /video_feed（用 WebUI.expose_api 注册）
+- 应用启动后自动开始监测（久坐、喝水等提醒需要在没人开网页时也持续计时）
+
+模块：
+- engine.py   运行引擎：摄像头 → 推理线程 → 情绪 / 姿态 / 健康逻辑 → 画面与事件
+- stream_source.py  （可选，调试用）接收网络推流作为视频源，由 STREAM_URL 开启，可整体移除
+- vision.py   摄像头、MediaPipe Tasks 推理线程、绘制
+- emotion.py  表情系数（blendshapes）+ 规则打分的情绪识别
+- posture.py  坐姿指标（低头 / 歪肩 / 前倾 / 后仰）、起身 / 舒展上肢识别、喝水手势
+- health.py   久坐、喝水、情绪异常、姿态提醒
+- config.py   业务阈值
+"""
+
+import os
+import sys
+import threading
+import traceback
+
+os.environ.setdefault("GLOG_minloglevel", "2")  # 压掉 mediapipe C++ 日志
+
+print("[app] main.py starting", flush=True)
+print(f"[app] python={sys.version.split()[0]}", flush=True)
+
+from arduino.app_bricks.web_ui import WebUI  # noqa: E402
+from arduino.app_utils import App  # noqa: E402
+from fastapi.responses import JSONResponse, StreamingResponse  # noqa: E402
+
+# ============ 配置（App Lab 不能传启动参数，要调整就改这里）============
+CAMERA_INDEX = 0           # UNO Q 上 /dev/video2 是 Camera；/dev/video0、/dev/video1 是 Venus 解码器 / 编码器
+FRAME_WIDTH = 640          # 摄像头采集分辨率（MJPG 640x480 已验证）
+FRAME_HEIGHT = 480
+FACE_MAX_FPS = 0           # 人脸推理上限（次/秒），0 = 不限
+POSE_MAX_FPS = 0           # 姿态推理上限（次/秒），0 = 不限
+JPEG_QUALITY = 60          # 网页预览画面的 JPEG 质量
+# 调试用：非空时不用本机摄像头，改为接收网络推流（例如笔记本摄像头），上面的 CAMERA_INDEX / FRAME_* 不再生效。
+# 在笔记本上运行 tools/stream_sender.py，再把它打印的地址填到这里，如 "http://192.168.1.10:8554/stream.mjpg"。
+# 留空 = 使用 USB 摄像头。这个功能由 stream_source.py 实现，后期可连同本配置一起删除。
+STREAM_URL = ""
+# ======================================================================
+
+ui = WebUI()
+print("[app] WebUI ready — open http://<board-ip>:7000", flush=True)
+
+_engine = None
+_status = {"text": "正在加载 MediaPipe / OpenCV（首次可能较慢）…", "error": None, "running": False}
+
+
+def emit(event: str, data: dict) -> None:
+    ui.send_message(event, data)
+
+
+# ---------------- 机器人链路（电机大脑串口 + HAOS/MQTT）----------------
+from robot import RobotLink  # noqa: E402
+
+_robot = RobotLink(emit)
+threading.Thread(target=_robot.run, daemon=True, name="robot").start()
+
+
+def start_engine() -> None:
+    """后台线程里导入 mediapipe / OpenCV 并启动引擎，这样 WebUI 能先起来，导入失败也只影响监测。"""
+    global _engine, _status
+    try:
+        from engine import Engine
+        source = {}
+        if STREAM_URL:   # 推流调试：视频源换成网络流（stream_source.py，可整体移除）
+            from stream_source import open_stream
+            source = {"open_source": lambda: open_stream(STREAM_URL), "source_label": "推流"}
+            print(f"[app] 使用推流作为视频源：{STREAM_URL}", flush=True)
+        engine = Engine(camera=CAMERA_INDEX, width=FRAME_WIDTH, height=FRAME_HEIGHT,
+                        face_max_fps=FACE_MAX_FPS, pose_max_fps=POSE_MAX_FPS,
+                        jpeg_quality=JPEG_QUALITY, emit=emit, **source)
+        engine.start()
+        _engine = engine
+    except Exception as exc:  # noqa: BLE001
+        traceback.print_exc()
+        _status = {"text": f"加载失败：{type(exc).__name__}: {exc}", "error": str(exc), "running": False}
+        emit("engine_status", _status)
+
+
+# ---------------- Socket.IO（网页按钮）----------------
+def on_get_state(sid, data=None):
+    """网页连上或刷新后，补发一份当前状态。"""
+    if _engine is None:
+        ui.send_message("engine_status", _status, sid)
+        return
+    snap = _engine.snapshot()
+    ui.send_message("engine_status", snap["status"], sid)
+    if snap["emotion"] is not None:
+        ui.send_message("emotion_update", snap["emotion"], sid)
+    ui.send_message("health_update", snap["health"], sid)
+    ui.send_message("robot_state", _robot.snapshot(), sid)
+
+
+def run_action(sid, action) -> None:
+    """在后台线程里执行网页操作，完成后把结果发回给这个网页。"""
+    def worker():
+        try:
+            result = action()
+        except Exception as exc:  # noqa: BLE001
+            traceback.print_exc()
+            result = {"ok": False, "message": f"操作失败：{exc}"}
+        ui.send_message("action_result", result, sid)
+    threading.Thread(target=worker, daemon=True).start()
+
+
+def with_engine(fn):
+    """引擎还没起来时给网页一个明确的提示。"""
+    def action():
+        if _engine is None:
+            return {"ok": False, "message": "服务尚未启动"}
+        return fn(_engine)
+    return action
+
+
+ui.on_message("get_state", on_get_state)
+ui.on_message("drink_confirmed", lambda sid, data=None: run_action(sid, with_engine(lambda e: e.confirm_drink())))
+ui.on_message("recalibrate", lambda sid, data=None: run_action(sid, with_engine(lambda e: e.recalibrate())))
+ui.on_message("robot_cmd", lambda sid, data=None: run_action(sid, lambda: _robot.handle_ui_cmd(data)))
+
+
+# ---------------- MJPEG 画面 ----------------
+async def video_feed():
+    if _engine is None:
+        return JSONResponse({"error": "尚未启动"}, status_code=503)
+    return StreamingResponse(_engine.mjpeg(), media_type="multipart/x-mixed-replace;boundary=frame")
+
+
+ui.expose_api("GET", "/video_feed", video_feed)
+
+threading.Thread(target=start_engine, daemon=True, name="start-engine").start()
+
+print("[app] calling App.run()…", flush=True)
+App.run()

@@ -1,0 +1,544 @@
+/*
+ * SPDX-FileCopyrightText: Copyright (C) Arduino s.r.l. and/or its affiliated companies
+ * SPDX-License-Identifier: MPL-2.0
+ */
+
+const emotionColors = {
+    'Positive': '#00C853',
+    'Neutral': '#B4B4B4',
+    'Negative': '#FF6B6B'
+};
+
+// 情绪翻译字典
+const emotionTranslations = {
+    'Positive': '正向',
+    'Neutral': '中性',
+    'Negative': '负向'
+};
+
+// 情绪图标映射
+const emotionIcons = {
+    'Positive': '😊',
+    'Neutral': '😐',
+    'Negative': '😟'
+};
+
+// 页面、Socket.IO、视频流都和 Python 在同一个地址下（App Lab WebUI），不需要再配置 IP 和端口
+const socket = io();
+let videoReconnectTimer = null;
+let engineStatus = { text: '正在连接…', error: null, running: false };
+
+document.addEventListener('DOMContentLoaded', () => {
+    initVideoStream();
+    setFeatureVisible(localStorage.getItem('showFeatures') === '1', false);
+});
+
+// 右上角开关：同时显示或隐藏「表情线索」和「姿态指标」两张卡片，默认隐藏，选择保存在浏览器里
+function setFeatureVisible(on, save = true) {
+    for (const id of ['feature-card', 'posture-card']) {
+        document.getElementById(id).style.display = on ? '' : 'none';
+    }
+    document.getElementById('toggle-features').checked = on;
+    if (save) localStorage.setItem('showFeatures', on ? '1' : '0');
+}
+
+function initVideoStream() {
+    const videoImg = document.getElementById('video');
+    const placeholder = document.getElementById('video-placeholder');
+
+    videoImg.onload = function() {
+        if (placeholder) placeholder.classList.add('hidden');
+        if (videoReconnectTimer) {
+            clearTimeout(videoReconnectTimer);
+            videoReconnectTimer = null;
+        }
+    };
+
+    videoImg.onerror = function() {
+        if (placeholder) placeholder.classList.remove('hidden');
+        // 视频流还没准备好或断开，3秒后自动重连
+        if (!videoReconnectTimer) {
+            videoReconnectTimer = setTimeout(() => {
+                videoImg.src = `/video_feed?t=${Date.now()}`;
+                videoReconnectTimer = null;
+            }, 3000);
+        }
+    };
+
+    videoImg.src = '/video_feed';
+}
+
+// 状态徽标 = 连接状态 + 引擎状态
+function renderStatus() {
+    const statusEl = document.getElementById('status');
+    const errorEl = document.getElementById('error-container');
+    if (!socket.connected) {
+        statusEl.textContent = '连接断开';
+        statusEl.className = 'emotion-status disconnected';
+        errorEl.style.display = 'none';
+        return;
+    }
+    if (engineStatus.error) {
+        statusEl.textContent = '服务异常';
+        statusEl.className = 'emotion-status disconnected';
+        errorEl.textContent = engineStatus.text;
+        errorEl.style.display = 'block';
+        return;
+    }
+    errorEl.style.display = 'none';
+    statusEl.textContent = engineStatus.running ? '运行中' : engineStatus.text;
+    statusEl.className = engineStatus.running ? 'emotion-status connected' : 'emotion-status';
+}
+
+socket.on('connect', () => {
+    socket.emit('get_state', {});   // 刷新页面后同步当前状态
+    renderStatus();
+});
+
+socket.on('disconnect', () => {
+    renderStatus();
+});
+
+socket.on('engine_status', (data) => {
+    const wasRunning = engineStatus.running;
+    engineStatus = data;
+    renderStatus();
+    // 页面先连上、引擎后启动（比如应用刚重启）时，补要一次状态
+    if (data.running && !wasRunning) socket.emit('get_state', {});
+});
+
+socket.on('emotion_update', (data) => {
+    updateUI(data);
+});
+
+socket.on('health_update', (data) => {
+    updateHealthUI(data);
+});
+
+socket.on('drink_detected', (data) => {
+    showToast(`识别到喝水，今日第 ${data.drinks_today} 次`);
+});
+
+socket.on('activity_detected', (data) => {
+    showToast(data.type === 'stand' ? '检测到起身，久坐计时已重置' : '检测到舒展上肢，久坐计时已重置');
+});
+
+socket.on('action_result', (res) => {
+    showToast((res && res.message) || '完成');
+});
+
+function updateUI(d) {
+    if (!d || d.error) return;
+
+    const placeholder = document.getElementById('video-placeholder');
+    const videoImg = document.getElementById('video');
+
+    if (placeholder && !videoImg.src) {
+        placeholder.classList.add('hidden');
+    }
+
+    // 更新"当前状态"面板 - 情绪
+    const emotionEl = document.getElementById('status-emotion');
+    if (!d.face_present) {
+        document.getElementById('status-emotion-icon').textContent = '😐';
+        emotionEl.textContent = '未检测到人脸';
+        emotionEl.style.color = '#B4B4B4';
+    } else if (d.calibrated === false) {
+        document.getElementById('status-emotion-icon').textContent = '😐';
+        emotionEl.textContent = '校准中…';
+        emotionEl.style.color = '#B4B4B4';
+    } else {
+        document.getElementById('status-emotion-icon').textContent = emotionIcons[d.emotion_name] || '😐';
+        emotionEl.textContent = emotionTranslations[d.emotion_name] || '--';
+        emotionEl.style.color = emotionColors[d.emotion_name] || '#B4B4B4';
+    }
+
+    // 更新条形图
+    if (d.scores) {
+        for (const [name, val] of Object.entries(d.scores)) {
+            const bar = document.getElementById('bar-' + name);
+            if (bar) bar.style.width = (val * 100).toFixed(0) + '%';
+        }
+    }
+
+    renderCues(d);
+
+    // 更新底层参数面板
+    if (d.metrics) {
+        document.getElementById('m-eye').textContent = (d.metrics.eye_closed || 0).toFixed(2);
+        document.getElementById('m-jaw').textContent = (d.metrics.jaw_open || 0).toFixed(2);
+    }
+    document.getElementById('m-blink').textContent = d.blink_rate ?? '--';
+    document.getElementById('m-fps').textContent =
+        `${(d.face_fps || 0).toFixed(1)} / ${(d.pose_fps || 0).toFixed(1)}`;
+    document.getElementById('fps').textContent = '帧率: ' + (d.fps || 0).toFixed(1);
+}
+
+// 表情线索：顺序与后端 CUE_KEYS 一致
+const cueLabels = [
+    ['smile', '微笑（正向）'],
+    ['frown', '嘴角下垂'],
+    ['brow_down', '皱眉'],
+    ['brow_up', '眉心上扬'],
+    ['lower_lip', '下唇下压'],
+];
+const CUE_ENTER = 0.5;   // 与后端 Config.EMOTION_ENTER 一致：轨道中线 = 判定阈值
+
+function renderCues(d) {
+    const list = document.getElementById('feature-list');
+    if (!d.cues) return;
+
+    if (list.childElementCount === 0) {  // 第一次收到数据时生成行
+        for (const [key, label] of cueLabels) {
+            list.insertAdjacentHTML('beforeend',
+                `<div class="feature-row">
+                    <span class="f-name">${label}</span>
+                    <div class="f-track"><div class="f-fill" id="f-${key}-fill"></div><div class="f-mark"></div></div>
+                    <span class="f-val" id="f-${key}-val">--</span>
+                 </div>`);
+        }
+    }
+    for (const [key] of cueLabels) {
+        const v = d.cues[key] ?? 0;
+        const fill = document.getElementById(`f-${key}-fill`);
+        // 分数 0 ~ 1 映射到整条轨道，中线是判定阈值 0.5；超过阈值变橙色
+        fill.style.width = (Math.min(Math.max(v, 0), 1) * 100).toFixed(0) + '%';
+        fill.style.background = v >= CUE_ENTER ? '#FFA000' : '';
+        document.getElementById(`f-${key}-val`).textContent = v.toFixed(2);
+    }
+}
+
+// 不良姿态：名称、提醒文字（与后端 POSTURE_TYPES 一致）
+const postureLabels = {
+    tilt: '低头',
+    shoulder_tilt: '歪肩',
+    lean_forward: '前倾',
+    lean_back: '后仰',
+};
+const postureTips = {
+    tilt: '请抬起头，保持颈部自然伸直',
+    shoulder_tilt: '请调整坐姿，让双肩保持水平',
+    lean_forward: '请往后坐，拉开与屏幕的距离',
+    lean_back: '请坐直，不要靠后仰或滑坐',
+};
+const postureWarnings = Object.fromEntries(Object.keys(postureLabels).map(t =>
+    [`posture:${t}`, ['🧍', `${postureLabels[t]}提醒`, () => postureTips[t]]]));
+
+const warningTexts = {
+    ...postureWarnings,
+    'sedentary': ['🪑', '久坐提醒', (h) => `已连续坐了 ${toMinutes(h.sedentary.current_time)} 分钟，请起身活动，或双手缓慢举过头顶舒展 3 秒`],
+    'drink': ['💧', '该喝水了', (h) => `距离上次喝水已超过 ${Math.round(h.hydration.interval / 60)} 分钟`],
+    'emotion': ['💭', '情绪关怀', (h) => `${h.emotion.reminder_text || '建议稍作休息'}（最近 30 分钟负向占比 ${Math.round((h.emotion.window_ratio || 0) * 100)}%）`],
+};
+let dismissedWarning = null;
+
+function toMinutes(seconds) {
+    return Math.floor(seconds / 60);
+}
+
+function updateHealthUI(h) {
+    if (!h || !h.posture) return;
+
+    // 久坐、喝水
+    document.getElementById('h-sedentary').textContent = toMinutes(h.sedentary.current_time);
+    document.getElementById('h-drink').textContent = h.hydration.last_drink_ago >= 999999 ? '--' : toMinutes(h.hydration.last_drink_ago);
+    document.getElementById('h-cups').textContent = h.hydration.drinks_today;
+
+    // 姿态：提醒（持续达到 POSTURE_BAD_MINUTES）> 不良姿态计时中 > 正常
+    const warningType = h.posture.warning_type;
+    const bad = h.posture.bad_seconds || {};
+    let postureText = '正常';
+    let postureColor = '#4CAF50';
+    if (warningType) {
+        postureText = `${postureLabels[warningType]}过久`;
+        postureColor = '#FF6B6B';
+    } else if (Object.keys(bad).length) {
+        // 还没到提醒时长：显示持续时间最长的那种不良姿态
+        const [t, sec] = Object.entries(bad).sort((a, b) => b[1] - a[1])[0];
+        postureText = `${postureLabels[t]} ${sec < 60 ? sec + ' 秒' : toMinutes(sec) + ' 分钟'}`;
+        postureColor = '#FFA000';
+    }
+    document.getElementById('status-posture-icon').textContent = warningType ? '⚠️' : '🧘';
+    for (const id of ['status-posture', 'p-posture-status']) {
+        const el = document.getElementById(id);
+        el.textContent = postureText;
+        el.style.color = postureColor;
+    }
+    // 坐直基线没取到时（校准那一刻双肩不在画面里），歪肩/前倾/后仰不会判断，要明确告诉用户
+    const baseReady = h.posture.baseline_ready;
+    const hint = document.getElementById('posture-base-hint');
+    hint.textContent = baseReady
+        ? '坐直基线：已取得（点「重新校准」可更新）'
+        : '坐直基线：未取得，请坐直并让双肩入镜；歪肩 / 前倾 / 后仰暂不判断';
+    hint.style.color = baseReady ? '' : '#FFA000';
+    renderPostureMetrics(h.posture.metrics || {});
+
+    showBanner(h);
+}
+
+// 四种姿态各自的偏离量：条形长度 = 偏离量 / 阈值，中间竖线 = 阈值，超过变橙色
+function formatPostureValue(m) {
+    if (m.unit === 'deg') return `${m.value >= 0 ? '+' : ''}${m.value.toFixed(1)}° / ${m.threshold}°`;
+    if (m.unit === 'pct') return `${Math.round(m.value * 100)}% / ${Math.round(m.threshold * 100)}%`;
+    return `${m.value.toFixed(2)} / ${m.threshold}`;
+}
+
+function renderPostureMetrics(metrics) {
+    const list = document.getElementById('posture-list');
+    list.innerHTML = Object.keys(postureLabels).map(t => {
+        const m = metrics[t];
+        const name = postureLabels[t] + (m && m.source === 'neck' ? '（颈部比）' : '');
+        if (!m) {
+            return `<div class="feature-row"><span class="f-name">${name}</span>` +
+                `<div class="f-track"><div class="f-mark"></div></div><span class="f-val">--</span></div>`;
+        }
+        const width = Math.max(0, Math.min(m.severity, 2)) * 50;
+        const color = m.severity >= 1 ? '#FFA000' : '#008184';
+        return `<div class="feature-row"><span class="f-name">${name}</span>` +
+            `<div class="f-track"><div class="f-fill" style="width:${width}%;background:${color}"></div><div class="f-mark"></div></div>` +
+            `<span class="f-val">${formatPostureValue(m)}</span></div>`;
+    }).join('');
+}
+
+// 统一提醒条：只显示后端判定的最高优先级提醒；关闭后同一提醒不再弹出
+function showBanner(h) {
+    const banner = document.getElementById('emotion-warning-banner');
+    const key = h.primary_warning;
+    if (!key) {
+        dismissedWarning = null;
+    }
+    if (!key || key === dismissedWarning) {
+        banner.style.display = 'none';
+        pipWarning = null;
+        return;
+    }
+    const [icon, title, message] = warningTexts[key];
+    const text = message(h);
+    document.getElementById('banner-icon').textContent = icon;
+    document.getElementById('banner-title').textContent = title;
+    document.getElementById('banner-msg').textContent = text;
+    banner.dataset.key = key;
+    banner.style.display = 'block';
+    pipWarning = `${title}：${text}`;   // 画布上不用 emoji 图标，字体显示不稳定
+}
+
+function dismissBanner() {
+    const banner = document.getElementById('emotion-warning-banner');
+    dismissedWarning = banner.dataset.key || null;
+    banner.style.display = 'none';
+    pipWarning = null;
+}
+
+// 按钮：通过 Socket.IO 事件触发后端动作，结果由 action_result 事件带回提示文字
+function emitAction(event, payload) {
+    if (!socket.connected) {
+        showToast('未连接到服务');
+        return;
+    }
+    socket.emit(event, payload || {});
+}
+
+function showToast(text) {
+    pipToast = { text, until: Date.now() + 2500 };
+    const toast = document.getElementById('toast');
+    toast.textContent = text;
+    toast.classList.add('show');
+    clearTimeout(showToast.timer);
+    showToast.timer = setTimeout(() => toast.classList.remove('show'), 2500);
+}
+
+// 小窗里看不到主页面的提醒条和 toast，所以把它们的文字同步到这里，叠加画在小窗画面底部
+let pipWarning = null;   // 当前显示中的提醒条文字（久坐 / 喝水 / 姿态 / 情绪），没有提醒时为 null
+let pipToast = null;     // 临时提示（识别到喝水、起身等），{ text, until }
+
+function drawPipOverlay(ctx, w, h) {
+    const lines = [];
+    if (pipWarning) lines.push({ text: pipWarning, color: '#FFD180' });
+    if (pipToast && Date.now() < pipToast.until) lines.push({ text: pipToast.text, color: '#FFFFFF' });
+    if (!lines.length) return;
+
+    const fs = Math.max(14, Math.round(h / 16));
+    const barH = fs + 12;
+    ctx.font = `600 ${fs}px "PingFang SC", "Microsoft YaHei", sans-serif`;
+    ctx.textBaseline = 'middle';
+    lines.forEach((ln, i) => {
+        const y = h - (lines.length - i) * barH;
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+        ctx.fillRect(0, y, w, barH);
+        ctx.fillStyle = ln.color;
+        ctx.fillText(ln.text, 10, y + barH / 2, w - 20);   // maxWidth：超长时压缩，不溢出画面
+    });
+}
+
+// 画中画功能
+async function togglePiP() {
+    const videoImg = document.getElementById('video');
+
+    if (!document.pictureInPictureEnabled) {
+        alert('您的浏览器不支持画中画功能');
+        return;
+    }
+
+    if (!videoImg.naturalWidth || !videoImg.naturalHeight) {
+        alert('视频流尚未加载，请稍后再试');
+        return;
+    }
+
+    try {
+        if (document.pictureInPictureElement) {
+            await document.exitPictureInPicture();
+            return;
+        }
+
+        // 创建一个 canvas 来显示视频流
+        const canvas = document.createElement('canvas');
+        canvas.width = videoImg.naturalWidth || 640;
+        canvas.height = videoImg.naturalHeight || 480;
+
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(videoImg, 0, 0, canvas.width, canvas.height);
+
+        // 创建一个 video 元素用于画中画
+        const video = document.createElement('video');
+        video.srcObject = canvas.captureStream(30);
+        video.muted = true;
+
+        // 定时更新 canvas
+        let animationId = null;
+        const updateCanvas = () => {
+            if (document.pictureInPictureElement === video) {
+                ctx.drawImage(videoImg, 0, 0, canvas.width, canvas.height);
+                drawPipOverlay(ctx, canvas.width, canvas.height);
+                animationId = requestAnimationFrame(updateCanvas);
+            }
+        };
+
+        await video.play();
+        await video.requestPictureInPicture();
+
+        updateCanvas();
+
+        // 监听画中画关闭事件
+        video.addEventListener('leavepictureinpicture', () => {
+            if (animationId) {
+                cancelAnimationFrame(animationId);
+            }
+            video.srcObject = null;
+        });
+
+    } catch (error) {
+        alert('无法进入画中画模式: ' + error.message);
+    }
+}
+
+// ================= 机器人控制（电机大脑 + HAOS）=================
+const R = { a1: 90, a2: 90, arm: 0, a1st: 10, a2st: 10, spd: 30, armst: 2, g4rpm: 300, thr: 100, ms: 500 };
+const clampR = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+function robotSend(cmd) {
+    if (!socket.connected) { showToast('未连接，命令未发送'); return; }
+    socket.emit('robot_cmd', { cmd });
+}
+function selectRobotPart(k) {
+    document.querySelectorAll('.robot-tab').forEach(t => t.classList.toggle('on', t.dataset.rp === k));
+    document.querySelectorAll('.robot-panel').forEach(p => p.classList.toggle('on', p.id === 'rp-' + k));
+}
+document.querySelectorAll('.robot-tab').forEach(t =>
+    t.addEventListener('click', () => selectRobotPart(t.dataset.rp)));
+// 点按 = 一次，按住 = 320ms 连动
+function holdR(el, fn) {
+    let iv = null;
+    el.addEventListener('pointerdown', e => { e.preventDefault(); fn(); iv = setInterval(fn, 320); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev =>
+        el.addEventListener(ev, () => { if (iv) { clearInterval(iv); iv = null; } }));
+}
+function tapR(el, fn) {
+    el.addEventListener('pointerdown', e => { e.preventDefault(); fn(); });
+}
+// 底盘
+document.querySelectorAll('#rp-chassis .robot-btns button[data-cmd]').forEach(b =>
+    tapR(b, () => robotSend(b.dataset.cmd + ' ' + R.ms)));
+// 云台 / 大臂
+holdR(document.getElementById('a1-l'), () => { R.a1 = clampR(R.a1 - R.a1st, 0, 180); document.getElementById('a1-v').textContent = R.a1; robotSend(`A 1 ${R.a1} ${R.spd}`); });
+holdR(document.getElementById('a1-r'), () => { R.a1 = clampR(R.a1 + R.a1st, 0, 180); document.getElementById('a1-v').textContent = R.a1; robotSend(`A 1 ${R.a1} ${R.spd}`); });
+holdR(document.getElementById('a2-u'), () => { R.a2 = clampR(R.a2 - R.a2st, 0, 180); document.getElementById('a2-v').textContent = R.a2; robotSend(`A 2 ${R.a2} ${R.spd}`); });
+holdR(document.getElementById('a2-d'), () => { R.a2 = clampR(R.a2 + R.a2st, 0, 180); document.getElementById('a2-v').textContent = R.a2; robotSend(`A 2 ${R.a2} ${R.spd}`); });
+holdR(document.getElementById('arm-u'), () => { R.arm = clampR(R.arm - R.armst, -90, 90); document.getElementById('arm-v').textContent = R.arm; robotSend(`R 3 -${R.armst} ${R.spd}`); });
+holdR(document.getElementById('arm-d'), () => { R.arm = clampR(R.arm + R.armst, -90, 90); document.getElementById('arm-v').textContent = R.arm; robotSend(`R 3 ${R.armst} ${R.spd}`); });
+tapR(document.getElementById('arm-s'), () => { robotSend('S 3'); R.arm = 0; document.getElementById('arm-v').textContent = 0; });
+// 小臂
+tapR(document.getElementById('g4-start'), () => robotSend('JS ' + R.g4rpm));
+tapR(document.getElementById('g4-stop'), () => robotSend('JP'));
+tapR(document.getElementById('g4-clr'), () => robotSend('JCLR'));
+tapR(document.getElementById('g4-q'), () => robotSend('J'));
+// 超声波
+tapR(document.getElementById('thr-m'), () => { R.thr = clampR(R.thr - 10, 10, 2000); document.getElementById('thr-v').textContent = R.thr; robotSend('U ' + R.thr); });
+tapR(document.getElementById('thr-p'), () => { R.thr = clampR(R.thr + 10, 10, 2000); document.getElementById('thr-v').textContent = R.thr; robotSend('U ' + R.thr); });
+// 步进 / 速度 / rpm / ms
+const adj = (id, k, delta, lo, hi, cmdFn) => tapR(document.getElementById(id), () => {
+    R[k] = clampR(R[k] + delta, lo, hi);
+    document.getElementById(id.replace(/-m$/, '-v').replace(/-p$/, '-v')).textContent = R[k];
+    if (cmdFn) cmdFn();
+});
+adj('ms-m', 'ms', -50, 100, 2000); adj('ms-p', 'ms', 50, 100, 2000);
+adj('a1-step-m', 'a1st', -5, 5, 60); adj('a1-step-p', 'a1st', 5, 5, 60);
+adj('a2-step-m', 'a2st', -5, 5, 60); adj('a2-step-p', 'a2st', 5, 5, 60);
+adj('spd-m', 'spd', -5, 10, 100); adj('spd-p', 'spd', 5, 10, 100);
+adj('arm-step-m', 'armst', -1, 1, 30); adj('arm-step-p', 'armst', 1, 1, 30);
+adj('g4-rpm-m', 'g4rpm', -50, 0, 1000); adj('g4-rpm-p', 'g4rpm', 50, 0, 1000);
+// 急停
+tapR(document.getElementById('btn-estop'), () => robotSend('S'));
+// 摇杆（底盘四向，松手 = 固件 500ms 自动停）
+const joyPad = document.getElementById('joy-pad');
+const joyKnob = document.getElementById('joy-knob');
+const joy = { x: 0, y: 0 };
+let joyDrag = false;
+function joyMove(e) {
+    const r = joyPad.getBoundingClientRect();
+    let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+    const m = r.width / 2 - 8;
+    const d = Math.hypot(dx, dy);
+    if (d > m) { dx = dx / d * m; dy = dy / d * m; }
+    joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+    joy.x = dx / m; joy.y = dy / m;
+}
+joyPad.addEventListener('pointerdown', e => {
+    if (e.target.id === 'joy-stop') return;
+    joyDrag = true; joyPad.setPointerCapture(e.pointerId); joyMove(e);
+});
+joyPad.addEventListener('pointermove', e => { if (joyDrag) joyMove(e); });
+['pointerup', 'pointercancel'].forEach(ev => joyPad.addEventListener(ev, () => {
+    joyDrag = false; joyKnob.style.transform = 'translate(-50%, -50%)'; joy.x = 0; joy.y = 0;
+}));
+tapR(document.getElementById('joy-stop'), () => robotSend('S'));
+setInterval(() => {
+    const dz = 0.25;
+    let c = null;
+    if (joy.y < -dz) c = 'F ' + R.ms;
+    else if (joy.y > dz) c = 'B ' + R.ms;
+    else if (joy.x > dz) c = 'E ' + R.ms;
+    else if (joy.x < -dz) c = 'N ' + R.ms;
+    if (c) robotSend(c);
+}, 350);
+// 机器人状态（Python robot.py 每 5s + 每次解析推送）
+socket.on('robot_state', (d) => {
+    const link = document.getElementById('robot-link');
+    link.textContent = d.serial ? (d.mqtt ? '机器人: 串口+MQTT' : '机器人: 串口 (MQTT 未连)') : '机器人: 未连接';
+    link.style.color = d.serial ? '#1b7a3d' : '#d32f2f';
+    const dist = d.distance, blocked = !!d.blocked;
+    const chipD = document.getElementById('chip-dist');
+    chipD.textContent = 'D ' + (dist === null || dist === undefined ? '--' : dist) + (blocked ? ' 被拦' : '');
+    chipD.classList.toggle('warn', blocked);
+    document.getElementById('chip-thr').textContent = '阈值 ' + d.threshold;
+    document.getElementById('thr-v').textContent = d.threshold;
+    const armTxt = d.arm_rpm !== null && d.arm_rpm !== undefined ? d.arm_rpm + ' rpm' : '--';
+    document.getElementById('chip-arm').textContent = '小臂 ' + armTxt;
+    document.getElementById('g4-state').textContent = d.arm_state === null || d.arm_state === undefined ? '--' : d.arm_state;
+    document.getElementById('g4-rpm').textContent = d.arm_rpm === null || d.arm_rpm === undefined ? '--' : d.arm_rpm;
+    document.getElementById('g4-amp').textContent = d.arm_current === null || d.arm_current === undefined ? '--' : d.arm_current;
+    const bd = document.getElementById('sen-dist');
+    bd.textContent = dist === null || dist === undefined ? '--' : dist;
+    bd.classList.toggle('warn', blocked);
+    document.getElementById('sen-note').textContent =
+        dist === null || dist === undefined ? '未检测到数据 (避障停用)'
+        : (blocked ? `拦截中! < 阈值 ${d.threshold}` : `正常 (阈值 ${d.threshold})`);
+});

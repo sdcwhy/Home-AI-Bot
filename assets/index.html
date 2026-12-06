@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Home AI Bot</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header class="header">
+        <h1 class="arduino-text">Home AI Bot</h1>
+        <div class="header-right">
+            <label class="switch-label" title="显示或隐藏表情线索和姿态指标">
+                <input type="checkbox" id="toggle-features" onchange="setFeatureVisible(this.checked)">
+                <span>显示指标明细</span>
+            </label>
+            <span id="status" class="emotion-status disconnected">未连接</span>
+        </div>
+    </header>
+
+    <div id="emotion-warning-banner" class="emotion-banner" style="display: none;">
+        <div class="banner-content">
+            <span class="banner-icon" id="banner-icon">💭</span>
+            <div class="banner-text">
+                <div class="banner-title" id="banner-title">情绪关怀</div>
+                <div class="banner-msg" id="banner-msg"></div>
+            </div>
+            <button class="banner-close" onclick="dismissBanner()">×</button>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="video-panel">
+            <div id="video-placeholder" class="video-placeholder">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <path d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+                    <path d="M3 3l18 18" stroke-linecap="round"/>
+                </svg>
+                <span>无视频信号</span>
+            </div>
+            <img id="video" src="" alt="实时监控流">
+            <div class="video-overlay">
+                <span id="fps">帧率: --</span>
+                <button id="pip-btn" class="pip-btn" onclick="togglePiP()" title="画中画模式">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="2" y="3" width="20" height="14" rx="2"/>
+                        <rect x="11" y="9" width="9" height="6" rx="1" fill="currentColor"/>
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <div class="emotion-panel">
+            <div class="card robot-card">
+                <h3>机器人控制 <span id="robot-link" class="robot-link">机器人: --</span></h3>
+                <div class="robot-chips">
+                    <span class="chip" id="chip-dist">D --</span>
+                    <span class="chip" id="chip-thr">阈值 100</span>
+                    <span class="chip" id="chip-arm">小臂 --</span>
+                    <button class="chip chip-stop" id="btn-estop">S 全停</button>
+                </div>
+                <div class="robot-tabs">
+                    <button class="robot-tab on" data-rp="chassis">底盘</button>
+                    <button class="robot-tab" data-rp="a1">云台左右</button>
+                    <button class="robot-tab" data-rp="a2">云台上下</button>
+                    <button class="robot-tab" data-rp="arm">大臂</button>
+                    <button class="robot-tab" data-rp="g4">小臂</button>
+                    <button class="robot-tab" data-rp="sen">超声波</button>
+                </div>
+                <div class="robot-panels">
+                    <div class="robot-panel on" id="rp-chassis">
+                        <div class="robot-joy">
+                            <div class="joy-pad" id="joy-pad">
+                                <div class="joy-knob" id="joy-knob"></div>
+                                <button class="joy-stop" id="joy-stop">停</button>
+                            </div>
+                            <div class="joy-hint">摇杆 = 前后左右 · 松手自动停 · 中间红钮 = S 全停</div>
+                        </div>
+                        <div class="robot-btns">
+                            <button data-cmd="F">F 前进</button><button data-cmd="B">B 后退</button>
+                            <button data-cmd="N">N 左</button><button data-cmd="E">E 右</button>
+                        </div>
+                        <div class="robot-adj"><label>时长 ms</label><button id="ms-m">−</button><span id="ms-v">500</span><button id="ms-p">＋</button></div>
+                    </div>
+                    <div class="robot-panel" id="rp-a1">
+                        <div class="robot-btns robot-big">
+                            <button id="a1-l">◀ 左</button><button id="a1-r">右 ▶</button>
+                        </div>
+                        <div class="robot-adj"><label>步进°</label><button id="a1-step-m">−</button><span id="a1-step-v">10</span><button id="a1-step-p">＋</button></div>
+                        <div class="robot-adj"><label>速度%</label><button id="spd-m">−</button><span id="spd-v">30</span><button id="spd-p">＋</button></div>
+                        <div class="robot-stat">角度 <b id="a1-v">90</b>° · A1 (摄像机左右) · 点按一步 / 按住连动</div>
+                    </div>
+                    <div class="robot-panel" id="rp-a2">
+                        <div class="robot-btns robot-big">
+                            <button id="a2-u">▲ 上</button><button id="a2-d">下 ▼</button>
+                        </div>
+                        <div class="robot-adj"><label>步进°</label><button id="a2-step-m">−</button><span id="a2-step-v">10</span><button id="a2-step-p">＋</button></div>
+                        <div class="robot-stat">角度 <b id="a2-v">90</b>° · A2 (摄像机上下)</div>
+                    </div>
+                    <div class="robot-panel" id="rp-arm">
+                        <div class="robot-btns robot-big">
+                            <button id="arm-u">▲ 上</button><button id="arm-d">下 ▼</button>
+                        </div>
+                        <div class="robot-btns"><button id="arm-s" class="warn">大臂停止 (S 3)</button></div>
+                        <div class="robot-adj"><label>角度°</label><button id="arm-step-m">−</button><span id="arm-step-v">2</span><button id="arm-step-p">＋</button></div>
+                        <div class="robot-stat">累计 <b id="arm-v">0</b>° · R3 通道</div>
+                    </div>
+                    <div class="robot-panel" id="rp-g4">
+                        <div class="robot-btns">
+                            <button id="g4-start">启动 (JS)</button><button id="g4-stop">停止 (JP)</button>
+                            <button id="g4-clr">清故障 (JCLR)</button><button id="g4-q">查状态 (J)</button>
+                        </div>
+                        <div class="robot-adj"><label>rpm</label><button id="g4-rpm-m">−</button><span id="g4-rpm-v">300</span><button id="g4-rpm-p">＋</button></div>
+                        <div class="robot-stat">state <b id="g4-state">--</b> · 转速 <b id="g4-rpm">--</b> rpm · <b id="g4-amp">--</b> A</div>
+                    </div>
+                    <div class="robot-panel" id="rp-sen">
+                        <div class="robot-bigdist" id="sen-dist">--</div>
+                        <div class="robot-stat" id="sen-note">等待数据…</div>
+                        <div class="robot-adj"><label>阈值 U</label><button id="thr-m">−</button><span id="thr-v">100</span><button id="thr-p">＋</button></div>
+                        <div class="robot-stat">低于阈值时 F 前进被拦</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>当前状态</h3>
+                <div class="status-grid">
+                    <div class="status-item">
+                        <div class="status-icon" id="status-emotion-icon">😐</div>
+                        <div class="status-info">
+                            <div class="status-label">情绪</div>
+                            <div class="status-value" id="status-emotion">--</div>
+                        </div>
+                    </div>
+                    <div class="status-item">
+                        <div class="status-icon" id="status-posture-icon">🧘</div>
+                        <div class="status-info">
+                            <div class="status-label">姿态</div>
+                            <div class="status-value" id="status-posture">--</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>情绪置信度</h3>
+                <div class="bars">
+                    <div class="bar-row"><span class="bar-label">正向</span><div class="bar-track"><div class="bar-fill" id="bar-Positive" style="width:0%;background:#00C853"></div></div></div>
+                    <div class="bar-row"><span class="bar-label">中性</span><div class="bar-track"><div class="bar-fill" id="bar-Neutral" style="width:0%;background:#B4B4B4"></div></div></div>
+                    <div class="bar-row"><span class="bar-label">负向</span><div class="bar-track"><div class="bar-fill" id="bar-Negative" style="width:0%;background:#FF6B6B"></div></div></div>
+                </div>
+            </div>
+
+            <div class="card" id="feature-card" style="display: none;">
+                <h3>表情线索（比放松时多出的程度，竖线 = 判定阈值）</h3>
+                <div class="model-tag">正向看微笑；负向取其余几条里最强的一条</div>
+                <div id="feature-list"></div>
+            </div>
+
+            <div class="card">
+                <h3>底层监控指标</h3>
+                <div class="metrics">
+                    <div class="metric-item"><div class="value" id="m-eye">--</div><div class="label">眼睛闭合度</div></div>
+                    <div class="metric-item"><div class="value" id="m-jaw">--</div><div class="label">张嘴程度</div></div>
+                    <div class="metric-item"><div class="value" id="m-blink">--</div><div class="label">眨眼率 (次/分)</div></div>
+                    <div class="metric-item"><div class="value" id="m-fps">--</div><div class="label">推理帧率 人脸 / 姿态</div></div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>健康状态</h3>
+                <div class="metrics">
+                    <div class="metric-item"><div class="value" id="h-sedentary">--</div><div class="label">连续久坐 (分钟)</div></div>
+                    <div class="metric-item"><div class="value" id="h-drink">--</div><div class="label">距上次喝水 (分钟)</div></div>
+                    <div class="metric-item"><div class="value" id="h-cups">--</div><div class="label">今日喝水 (次)</div></div>
+                    <div class="metric-item"><div class="value" id="p-posture-status">--</div><div class="label">姿态状态</div></div>
+                </div>
+            </div>
+
+            <div class="card" id="posture-card" style="display: none;">
+                <h3>姿态指标（相对坐直基线，竖线 = 阈值）</h3>
+                <div class="model-tag" id="posture-base-hint">坐直基线：--</div>
+                <div id="posture-list"></div>
+            </div>
+
+            <div class="card">
+                <h3>操作</h3>
+                <div class="actions">
+                    <button onclick="emitAction('drink_confirmed')">我喝水了</button>
+                    <button onclick="emitAction('recalibrate')" title="放松表情、坐直，约 3 秒">重新校准</button>
+                </div>
+            </div>
+
+            <div id="error-container" class="error-message" style="display: none;"></div>
+        </div>
+    </div>
+
+    <div id="toast" class="toast"></div>
+
+    <script src="libs/socket.io.min.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>

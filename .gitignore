@@ -1,0 +1,9 @@
+# ignore app cache folder
+.cache/
+__pycache__/
+# 模型下载到一半的临时文件
+python/models/*.part
+# 用户自己标注的反馈样本，属于个人数据
+python/data/feedback_samples.csv
+.DS_Store
+._*

@@ -1,0 +1,6 @@
+name: Home AI Bot
+description: 基于边缘 AI 的家庭助理智能机器人：摄像头 + MediaPipe 识别情绪、坐姿、久坐和喝水，WebUI 实时显示
+ports: []
+bricks:
+- arduino:web_ui: {}
+icon: 😀

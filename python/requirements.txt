@@ -1,0 +1,15 @@
+--index-url https://pypi.tuna.tsinghua.edu.cn/simple
+
+# 自编译的 mediapipe 1.3.0（cp313 / linux_aarch64，vision-only，Tasks API）
+# 来源：03-边缘AI初探/src/mediapipe-face-&-pose-test/wheel_build/ ；官方 1.x wheel 在 UNO Q 上会 SIGILL
+# 注意：本 wheel 不含旧的 mp.solutions 接口，只能用 Tasks API
+# 路径相对于 App Lab 容器的工作目录 /app（即工程根目录），不是相对于本文件所在的 python/
+# 依赖已改为 opencv-contrib-python-headless（wheel_build/repack_headless.py）
+./python/wheels/mediapipe-1.3.0-cp313-cp313-linux_aarch64.whl
+
+# App Lab 容器没有 libGL.so.1，必须用 headless 版 OpenCV
+opencv-contrib-python-headless>=4.8.0
+
+# 机器人链路（robot.py）：串口 + HAOS/MQTT
+pyserial>=3.5
+paho-mqtt>=2.0
