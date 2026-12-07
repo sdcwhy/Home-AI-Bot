@@ -46,6 +46,7 @@ class RobotLink:
         self.mqtt = None
         self.mqtt_ok = False
         self.state = {"distance": None, "threshold": 100, "blocked": False,
+                      "sen_mode": 4, "sen_channels": None,
                       "arm_state": None, "arm_rpm": None, "arm_current": None,
                       "arm_ma": None, "arm_tgt": None, "arm_ref_rpm": None,
                       "arm_running": None}
@@ -101,6 +102,16 @@ class RobotLink:
 
     def _on_line(self, line):
         self.emit("robot_log", {"line": line})
+        # 新格式: SEN0628: min=158 mode=4ch ch=158,200,180,255 阈值=100 (前进OK/被拦)
+        m = re.search(r"SEN0628: min=(\d+) mode=(\d)ch ch=([\d,]+) 阈值=(\d+)", line)
+        if m:
+            self.state["distance"] = int(m.group(1))
+            self.state["blocked"] = "前进被拦" in line
+            self.state["sen_mode"] = int(m.group(2))
+            self.state["sen_channels"] = [int(x) for x in m.group(3).split(",")]
+            self.state["threshold"] = int(m.group(4))
+            self._pub_state()
+            return
         m = re.search(r"最小距离=(\d+)", line)
         if m:
             self.state["distance"] = int(m.group(1))

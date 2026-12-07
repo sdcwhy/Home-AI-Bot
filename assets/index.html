@@ -111,24 +111,24 @@
                             <button data-cmd="F">F 前进</button><button data-cmd="B">B 后退</button>
                             <button data-cmd="N">N 左</button><button data-cmd="E">E 右</button>
                         </div>
-                        <div class="robot-adj"><label>时长 ms</label><button id="ms-m">−</button><span id="ms-v">500</span><button id="ms-p">＋</button></div>
+                        <div class="robot-adj"><label>时长 ms</label><button id="ms-m">−</button><input id="ms-v" class="adj-in" value="500"><button id="ms-p">＋</button></div>
                     </div>
                     <div class="robot-panel" id="rp-a1">
                         <h3 class="panel-title">云台左右 A1（摄像机左右）</h3>
                         <div class="robot-btns robot-big">
                             <button id="a1-l">◀ 左</button><button id="a1-r">右 ▶</button>
                         </div>
-                        <div class="robot-adj"><label>步进°</label><button id="a1-step-m">−</button><span id="a1-step-v">10</span><button id="a1-step-p">＋</button></div>
-                        <div class="robot-adj"><label>速度%</label><button id="spd-m">−</button><span id="spd-v">30</span><button id="spd-p">＋</button></div>
-                        <div class="robot-stat">角度 <b id="a1-v">90</b>° · A1 (摄像机左右) · 点按一步 / 按住连动</div>
+                        <div class="robot-adj"><label>步进°</label><button id="a1-step-m">−</button><input id="a1-step-v" class="adj-in" value="10"><button id="a1-step-p">＋</button></div>
+                        <div class="robot-adj"><label>速度%</label><button id="spd-m">−</button><input id="spd-v" class="adj-in" value="30"><button id="spd-p">＋</button></div>
+                        <div class="robot-stat">角度 <input id="a1-v" class="adj-in" value="90">° · A1 (摄像机左右) · 点按一步 / 按住连动 / 输入任意角度回车应用</div>
                     </div>
                     <div class="robot-panel" id="rp-a2">
                         <h3 class="panel-title">云台上下 A2（摄像机上下）</h3>
                         <div class="robot-btns robot-big">
                             <button id="a2-u">▲ 上</button><button id="a2-d">下 ▼</button>
                         </div>
-                        <div class="robot-adj"><label>步进°</label><button id="a2-step-m">−</button><span id="a2-step-v">10</span><button id="a2-step-p">＋</button></div>
-                        <div class="robot-stat">角度 <b id="a2-v">90</b>° · A2 (摄像机上下)</div>
+                        <div class="robot-adj"><label>步进°</label><button id="a2-step-m">−</button><input id="a2-step-v" class="adj-in" value="10"><button id="a2-step-p">＋</button></div>
+                        <div class="robot-stat">角度 <input id="a2-v" class="adj-in" value="90">° · A2 (摄像机上下) · 输入任意角度回车应用</div>
                     </div>
                     <div class="robot-panel" id="rp-arm">
                         <h3 class="panel-title">大臂（R3 通道）</h3>
@@ -136,24 +136,24 @@
                             <button id="arm-u">▲ 上</button><button id="arm-d">下 ▼</button>
                         </div>
                         <div class="robot-btns"><button id="arm-s" class="warn">大臂停止 (S 3)</button></div>
-                        <div class="robot-adj"><label>角度°</label><button id="arm-step-m">−</button><span id="arm-step-v">2</span><button id="arm-step-p">＋</button></div>
+                        <div class="robot-adj"><label>步进°</label><button id="arm-step-m">−</button><input id="arm-step-v" class="adj-in" value="2"><button id="arm-step-p">＋</button></div>
                         <div class="robot-stat">累计 <b id="arm-v">0</b>° · R3 通道</div>
                     </div>
                     <div class="robot-panel" id="rp-g4">
                         <h3 class="panel-title">小臂 G474（J 透传：JO 开环 / JS 速环 / JT 位环 / JI 流环 / JOFF 停 / JCLR 清故障）</h3>
-                        <div class="robot-adj"><label>开环 rpm</label><button id="g4o-m">−</button><span id="g4o-v">10</span><button id="g4o-p">＋</button></div>
+                        <div class="robot-adj"><label>开环 rpm</label><button id="g4o-m">−</button><input id="g4o-v" class="adj-in" value="10"><button id="g4o-p">＋</button></div>
                         <div class="robot-btns">
                             <button id="g4o-go">开环启动 (O)</button><button id="g4-stop">停止 (OFF)</button>
                         </div>
-                        <div class="robot-adj"><label>速环 rpm</label><button id="g4s-m">−</button><span id="g4s-v">100</span><button id="g4s-p">＋</button></div>
+                        <div class="robot-adj"><label>速环 rpm</label><button id="g4s-m">−</button><input id="g4s-v" class="adj-in" value="100"><button id="g4s-p">＋</button></div>
                         <div class="robot-btns">
                             <button id="g4s-go">速度闭环 (S)</button><button id="g4-clr">清故障 (CLR)</button>
                         </div>
-                        <div class="robot-adj"><label>位环 °</label><button id="g4t-m">−</button><span id="g4t-v">90</span><button id="g4t-p">＋</button></div>
+                        <div class="robot-adj"><label>位环 °</label><button id="g4t-m">−</button><input id="g4t-v" class="adj-in" value="90"><button id="g4t-p">＋</button></div>
                         <div class="robot-btns">
                             <button id="g4t-go">位置闭环 (T)</button><button id="g4-q">查状态 (J)</button>
                         </div>
-                        <div class="robot-adj"><label>流环 A</label><button id="g4i-m">−</button><span id="g4i-v">0.01</span><button id="g4i-p">＋</button></div>
+                        <div class="robot-adj"><label>流环 A</label><button id="g4i-m">−</button><input id="g4i-v" class="adj-in" value="0.01" step="0.01"><button id="g4i-p">＋</button></div>
                         <div class="robot-btns">
                             <button id="g4i-go">电流闭环 (I)</button>
                         </div>
@@ -163,8 +163,13 @@
                         <h3 class="panel-title">超声波 SEN0628（避障阈值）</h3>
                         <div class="robot-bigdist" id="sen-dist">--</div>
                         <div class="robot-stat" id="sen-note">等待数据…</div>
-                        <div class="robot-adj"><label>阈值 U</label><button id="thr-m">−</button><span id="thr-v">100</span><button id="thr-p">＋</button></div>
-                        <div class="robot-stat">低于阈值时 F 前进被拦</div>
+                        <div class="robot-adj"><label>阈值 U</label><button id="thr-m">−</button><input id="thr-v" class="adj-in" value="100"><button id="thr-p">＋</button></div>
+                        <div class="cam-src-row" style="margin-top:6px">
+                            <label><input type="radio" name="sen-ch" value="4" checked> 4 通道（中间，默认）</label>
+                            <label><input type="radio" name="sen-ch" value="8"> 8 通道（全列）</label>
+                        </div>
+                        <div class="robot-stat" id="sen-ch">各通道: --</div>
+                        <div class="robot-stat">低于阈值时 F 前进被拦 · 边缘列角度大不准, 4ch 已排除</div>
                     </div>
                 </div>
             </div>

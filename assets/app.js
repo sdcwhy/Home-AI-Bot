@@ -485,10 +485,10 @@ function tapR(el, fn) {
 document.querySelectorAll('#rp-chassis .robot-btns button[data-cmd]').forEach(b =>
     tapR(b, () => robotSend(b.dataset.cmd + ' ' + R.ms)));
 // 云台 / 大臂
-holdR(document.getElementById('a1-l'), () => { R.a1 = clampR(R.a1 - R.a1st, 0, 180); document.getElementById('a1-v').textContent = R.a1; robotSend(`A 1 ${R.a1} ${R.spd}`); });
-holdR(document.getElementById('a1-r'), () => { R.a1 = clampR(R.a1 + R.a1st, 0, 180); document.getElementById('a1-v').textContent = R.a1; robotSend(`A 1 ${R.a1} ${R.spd}`); });
-holdR(document.getElementById('a2-u'), () => { R.a2 = clampR(R.a2 - R.a2st, 0, 180); document.getElementById('a2-v').textContent = R.a2; robotSend(`A 2 ${R.a2} ${R.spd}`); });
-holdR(document.getElementById('a2-d'), () => { R.a2 = clampR(R.a2 + R.a2st, 0, 180); document.getElementById('a2-v').textContent = R.a2; robotSend(`A 2 ${R.a2} ${R.spd}`); });
+holdR(document.getElementById('a1-l'), () => { R.a1 = clampR(R.a1 - R.a1st, 0, 180); document.getElementById('a1-v').value = R.a1; robotSend(`A 1 ${R.a1} ${R.spd}`); });
+holdR(document.getElementById('a1-r'), () => { R.a1 = clampR(R.a1 + R.a1st, 0, 180); document.getElementById('a1-v').value = R.a1; robotSend(`A 1 ${R.a1} ${R.spd}`); });
+holdR(document.getElementById('a2-u'), () => { R.a2 = clampR(R.a2 - R.a2st, 0, 180); document.getElementById('a2-v').value = R.a2; robotSend(`A 2 ${R.a2} ${R.spd}`); });
+holdR(document.getElementById('a2-d'), () => { R.a2 = clampR(R.a2 + R.a2st, 0, 180); document.getElementById('a2-v').value = R.a2; robotSend(`A 2 ${R.a2} ${R.spd}`); });
 holdR(document.getElementById('arm-u'), () => { R.arm = clampR(R.arm - R.armst, -90, 90); document.getElementById('arm-v').textContent = R.arm; robotSend(`R 3 -${R.armst} ${R.spd}`); });
 holdR(document.getElementById('arm-d'), () => { R.arm = clampR(R.arm + R.armst, -90, 90); document.getElementById('arm-v').textContent = R.arm; robotSend(`R 3 ${R.armst} ${R.spd}`); });
 tapR(document.getElementById('arm-s'), () => { robotSend('S 3'); R.arm = 0; document.getElementById('arm-v').textContent = 0; });
@@ -497,13 +497,13 @@ const G4 = { o: 10, s: 100, t: 90, i: 0.01 };
 const clampG4 = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const g4Adj = (idBase, k, delta, lo, hi, isFloat) => {
     const val = document.getElementById(idBase + '-v');
-    const show = () => { val.textContent = isFloat ? G4[k].toFixed(2) : G4[k]; };
+    const show = () => { val.value = isFloat ? G4[k].toFixed(2) : G4[k]; };
     tapR(document.getElementById(idBase + '-m'), () => { G4[k] = clampG4(G4[k] - delta, lo, hi); show(); });
     tapR(document.getElementById(idBase + '-p'), () => { G4[k] = clampG4(G4[k] + delta, lo, hi); show(); });
 };
 g4Adj('g4o', 'o', 10, 0, 1000, false);   // 开环 rpm
 g4Adj('g4s', 's', 10, 0, 1000, false);   // 速度闭环 rpm
-g4Adj('g4t', 't', 15, 0, 180, false);    // 位置闭环 °（T 0 = 回零）
+g4Adj('g4t', 't', 5, 0, 180, false);     // 位置闭环 °（T 0 = 回零, 5° 步进）
 g4Adj('g4i', 'i', 0.01, 0.001, 1.0, true);  // 电流闭环 A（0.01 = 10mA）
 tapR(document.getElementById('g4o-go'), () => robotSend(`JO 1 ${G4.o}`));
 tapR(document.getElementById('g4-stop'), () => robotSend('JOFF'));
@@ -513,12 +513,15 @@ tapR(document.getElementById('g4t-go'), () => robotSend(`JT ${G4.t}`));
 tapR(document.getElementById('g4-q'), () => robotSend('J'));
 tapR(document.getElementById('g4i-go'), () => robotSend(`JI ${G4.i.toFixed(2)}`));
 // 超声波
-tapR(document.getElementById('thr-m'), () => { R.thr = clampR(R.thr - 10, 10, 2000); document.getElementById('thr-v').textContent = R.thr; robotSend('U ' + R.thr); });
-tapR(document.getElementById('thr-p'), () => { R.thr = clampR(R.thr + 10, 10, 2000); document.getElementById('thr-v').textContent = R.thr; robotSend('U ' + R.thr); });
+tapR(document.getElementById('thr-m'), () => { R.thr = clampR(R.thr - 10, 10, 2000); document.getElementById('thr-v').value = R.thr; robotSend('U ' + R.thr); });
+tapR(document.getElementById('thr-p'), () => { R.thr = clampR(R.thr + 10, 10, 2000); document.getElementById('thr-v').value = R.thr; robotSend('U ' + R.thr); });
+// 超声波通道模式 (Y 4=中间4列 默认 / Y 8=全8列)
+document.querySelectorAll('input[name="sen-ch"]').forEach(r =>
+    r.addEventListener('change', () => robotSend('Y ' + r.value)));
 // 步进 / 速度 / rpm / ms
 const adj = (id, k, delta, lo, hi, cmdFn) => tapR(document.getElementById(id), () => {
     R[k] = clampR(R[k] + delta, lo, hi);
-    document.getElementById(id.replace(/-m$/, '-v').replace(/-p$/, '-v')).textContent = R[k];
+    document.getElementById(id.replace(/-m$/, '-v').replace(/-p$/, '-v')).value = R[k];
     if (cmdFn) cmdFn();
 });
 adj('ms-m', 'ms', -50, 100, 2000); adj('ms-p', 'ms', 50, 100, 2000);
@@ -526,6 +529,30 @@ adj('a1-step-m', 'a1st', -5, 5, 60); adj('a1-step-p', 'a1st', 5, 5, 60);
 adj('a2-step-m', 'a2st', -5, 5, 60); adj('a2-step-p', 'a2st', 5, 5, 60);
 adj('spd-m', 'spd', -5, 10, 100); adj('spd-p', 'spd', 5, 10, 100);
 adj('arm-step-m', 'armst', -1, 1, 30); adj('arm-step-p', 'armst', 1, 1, 30);
+// 键盘输入: 值框可直接键入范围内任意值, 回车/失焦自动钳位; 角度/阈值/G474 值回车后立即下发
+function bindValueInput(id, get, set, lo, hi, onApply, digits) {
+    const el = document.getElementById(id);
+    el.addEventListener('change', () => {
+        let v = parseFloat(el.value);
+        if (isNaN(v)) { el.value = String(get()); return; }
+        v = Math.max(lo, Math.min(hi, v));
+        set(v);
+        el.value = digits ? v.toFixed(digits) : String(Math.round(v * 1000) / 1000);
+        if (onApply) onApply();
+    });
+}
+bindValueInput('ms-v', () => R.ms, v => R.ms = v, 100, 2000);
+bindValueInput('a1-step-v', () => R.a1st, v => R.a1st = v, 5, 60);
+bindValueInput('a2-step-v', () => R.a2st, v => R.a2st = v, 5, 60);
+bindValueInput('spd-v', () => R.spd, v => R.spd = v, 10, 100);
+bindValueInput('arm-step-v', () => R.armst, v => R.armst = v, 1, 30);
+bindValueInput('a1-v', () => R.a1, v => R.a1 = v, 0, 180, () => robotSend(`A 1 ${R.a1} ${R.spd}`));
+bindValueInput('a2-v', () => R.a2, v => R.a2 = v, 0, 180, () => robotSend(`A 2 ${R.a2} ${R.spd}`));
+bindValueInput('thr-v', () => R.thr, v => R.thr = v, 10, 2000, () => robotSend('U ' + R.thr));
+bindValueInput('g4o-v', () => G4.o, v => G4.o = v, 0, 1000, () => robotSend(`JO 1 ${G4.o}`));
+bindValueInput('g4s-v', () => G4.s, v => G4.s = v, 0, 1000, () => robotSend(`JS ${G4.s}`));
+bindValueInput('g4t-v', () => G4.t, v => G4.t = v, 0, 180, () => robotSend(`JT ${G4.t}`));
+bindValueInput('g4i-v', () => G4.i, v => G4.i = v, 0.001, 1.0, () => robotSend(`JI ${G4.i.toFixed(2)}`), 2);
 // 急停
 tapR(document.getElementById('btn-estop'), () => robotSend('S'));
 // 摇杆（底盘四向，松手 = 固件 500ms 自动停）—— 电脑版大 / 手机版小 双实例
@@ -658,7 +685,7 @@ socket.on('robot_state', (d) => {
     link.style.color = d.serial ? '#1b7a3d' : '#d32f2f';
     const dist = d.distance, blocked = !!d.blocked;
     const chipD = document.getElementById('chip-dist');
-    chipD.textContent = 'D ' + (dist === null || dist === undefined ? '--' : dist) + (blocked ? ' 被拦' : '');
+    chipD.textContent = 'D ' + (dist === null || dist === undefined ? '--' : dist) + (blocked ? ' 被拦' : '') + (d.sen_mode ? '·' + d.sen_mode + 'ch' : '');
     chipD.classList.toggle('warn', blocked);
     document.getElementById('chip-thr').textContent = '阈值 ' + d.threshold;
     document.getElementById('thr-v').textContent = d.threshold;
@@ -673,6 +700,13 @@ socket.on('robot_state', (d) => {
     document.getElementById('g4-tgt').textContent = d.arm_tgt === null || d.arm_tgt === undefined ? '--' : d.arm_tgt;
     document.getElementById('g4-rpm').textContent = d.arm_rpm === null || d.arm_rpm === undefined ? '--' : d.arm_rpm;
     document.getElementById('g4-amp').textContent = d.arm_current === null || d.arm_current === undefined ? '--' : d.arm_current;
+    // 超声波各通道 (4ch = c2-c5, 8ch = c0-c7)
+    const chs = d.sen_channels;
+    if (Array.isArray(chs) && chs.length) {
+        const start = (8 - (d.sen_mode || 4)) / 2;
+        document.getElementById('sen-ch').textContent =
+            '各通道 c' + start + '-c' + (start + chs.length - 1) + ': ' + chs.join(', ');
+    }
     const bd = document.getElementById('sen-dist');
     bd.textContent = dist === null || dist === undefined ? '--' : dist;
     bd.classList.toggle('warn', blocked);
