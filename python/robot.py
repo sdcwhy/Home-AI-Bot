@@ -46,7 +46,10 @@ class RobotLink:
         self.mqtt = None
         self.mqtt_ok = False
         self.state = {"distance": None, "threshold": 100, "blocked": False,
-                      "arm_state": None, "arm_rpm": None, "arm_current": None}
+                      "arm_state": None, "arm_rpm": None, "arm_current": None,
+                      "arm_ma": None, "arm_tgt": None, "arm_ref_rpm": None,
+                      "arm_running": None}
+        self._g474_last_seen = 0.0   # 最近一次收到 G474 状态行的时刻 (看门狗用)
         self._cmd_q = []          # 待发命令 (MQTT/网页来源统一走这里)
         self._cmd_q_lock = threading.Lock()
 
@@ -120,11 +123,19 @@ class RobotLink:
             self.state["threshold"] = int(m.group(1))
             self._pub_state()
             return
-        m = re.search(r"小臂G474: state=(\d+) flt=(\d+) tgt=(\d+) rpm cur=(-?\d+)A cur=(\d+)", line)
+        # 主固件 I 块小臂行: state=0停止/1运行/2故障 flt=故障码 ma=实际角° tgt=目标角° spd=指令/实际 rpm irm=总电流mA(RMS)
+        m = re.search(r"小臂G474: state=(\d+) flt=(\d+) ma=(-?\d+)° tgt=(-?\d+)° spd=(-?\d+)/(-?\d+) rpm irm=(-?\d+) mA", line)
         if m:
+            running = (int(m.group(1)) == 1)
             self.state["arm_state"] = int(m.group(1))
-            self.state["arm_rpm"] = int(m.group(3))
-            self.state["arm_current"] = float(m.group(4))
+            self.state["arm_running"] = running
+            self.state["arm_ma"] = int(m.group(3))
+            self.state["arm_tgt"] = int(m.group(4))
+            self.state["arm_ref_rpm"] = int(m.group(5))
+            self.state["arm_rpm"] = int(m.group(6))
+            # 不运行时电流显示 0 (静止仍有几十 mA 底噪, 归零去干扰); 运行显示实际值 (mA)
+            self.state["arm_current"] = int(m.group(7)) if running else 0
+            self._g474_last_seen = time.time()
             self._pub_state()
             return
 
@@ -143,7 +154,17 @@ class RobotLink:
             if s["arm_rpm"] is not None:
                 self.mqtt.publish(f"{BASE}/sensor/arm_rpm", str(s["arm_rpm"]), retain=True)
             if s["arm_current"] is not None:
-                self.mqtt.publish(f"{BASE}/sensor/arm_current", str(s["arm_current"]), retain=True)
+                self.mqtt.publish(f"{BASE}/sensor/arm_current", f"{s['arm_current'] / 1000:.3f}", retain=True)
+            if s["arm_ma"] is not None:
+                self.mqtt.publish(f"{BASE}/sensor/arm_angle", str(s["arm_ma"]), retain=True)
+
+    def linked(self):
+        with self.link_lock:
+            return self.link is not None
+
+    def g474_alive(self, timeout=8.0):
+        """G474 状态行是否在 timeout 秒内到达过 (R 自动上报开着且链路通)"""
+        return (time.time() - self._g474_last_seen) < timeout
 
     def send(self, cmd):
         """命令整行下发 (串口未连时进队列, 连上即发)"""

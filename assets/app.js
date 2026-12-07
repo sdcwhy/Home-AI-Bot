@@ -662,9 +662,15 @@ socket.on('robot_state', (d) => {
     chipD.classList.toggle('warn', blocked);
     document.getElementById('chip-thr').textContent = '阈值 ' + d.threshold;
     document.getElementById('thr-v').textContent = d.threshold;
-    const armTxt = d.arm_rpm !== null && d.arm_rpm !== undefined ? d.arm_rpm + ' rpm' : '--';
-    document.getElementById('chip-arm').textContent = '小臂 ' + armTxt;
-    document.getElementById('g4-state').textContent = d.arm_state === null || d.arm_state === undefined ? '--' : d.arm_state;
+    const armStateTxt = d.arm_state === null || d.arm_state === undefined ? '--' : (['停止', '运行', '故障'][d.arm_state] ?? d.arm_state);
+    const armAng = d.arm_ma !== null && d.arm_ma !== undefined ? d.arm_ma + '°' : '--';
+    const armRpm = d.arm_rpm !== null && d.arm_rpm !== undefined ? d.arm_rpm : null;
+    document.getElementById('chip-arm').textContent = '小臂 ' + armStateTxt + ' ' + armAng + (armRpm !== null ? ' ' + armRpm + 'rpm' : '');
+    const g4s = document.getElementById('g4-state');
+    g4s.textContent = armStateTxt;
+    g4s.style.color = d.arm_state === 2 ? '#d32f2f' : (d.arm_state === 1 ? '#1b7a3d' : '');
+    document.getElementById('g4-ang').textContent = d.arm_ma === null || d.arm_ma === undefined ? '--' : d.arm_ma;
+    document.getElementById('g4-tgt').textContent = d.arm_tgt === null || d.arm_tgt === undefined ? '--' : d.arm_tgt;
     document.getElementById('g4-rpm').textContent = d.arm_rpm === null || d.arm_rpm === undefined ? '--' : d.arm_rpm;
     document.getElementById('g4-amp').textContent = d.arm_current === null || d.arm_current === undefined ? '--' : d.arm_current;
     const bd = document.getElementById('sen-dist');

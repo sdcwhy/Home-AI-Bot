@@ -67,6 +67,22 @@ from robot import RobotLink  # noqa: E402
 _robot = RobotLink(emit)
 threading.Thread(target=_robot.run, daemon=True, name="robot").start()
 
+# G474 看门狗: R 自动上报默认关且是【切换】开关 → 状态行长时间不到就连发两发 JR,
+# 必落"开" (关→开 / 开→关→检测仍无→再开)。G474 重启/断电恢复后自愈。
+def g474_watchdog() -> None:
+    time.sleep(15)   # 等链路 + MediaPipe 就绪
+    while True:
+        try:
+            if _robot.linked() and not _robot.g474_alive():
+                _robot.send("JR")
+                time.sleep(4)
+                if not _robot.g474_alive():
+                    _robot.send("JR")
+        except Exception:
+            pass
+        time.sleep(30)
+threading.Thread(target=g474_watchdog, daemon=True, name="g474-watchdog").start()
+
 
 def start_engine() -> None:
     """后台线程里导入 mediapipe / OpenCV 并启动引擎，这样 WebUI 能先起来，导入失败也只影响监测。"""
