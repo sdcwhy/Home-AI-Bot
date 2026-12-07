@@ -551,7 +551,7 @@ async function demoRun() {
     demoBusy = true;
     const btns = [document.getElementById('btn-demo'), document.getElementById('btn-demo-pc')];
     btns.forEach(b => b.disabled = true);
-    showToast('🎬 全动作：底盘→云台→大臂→小臂');
+    showToast('🎬 自检开始：底盘→云台→大臂→小臂');
     const seq = [
         ['F ' + R.ms, 1000], ['S', 350],
         ['B ' + R.ms, 1000], ['S', 350],
@@ -562,7 +562,7 @@ async function demoRun() {
         ['S', 350],
     ];
     for (const [cmd, wait] of seq) { robotSend(cmd); await sleepR(wait); }
-    showToast('🎬 全动作完成');
+    showToast('🎬 自检完成');
     btns.forEach(b => b.disabled = false);
     demoBusy = false;
 }
@@ -619,7 +619,7 @@ socket.on('camera_config', (d) => {
 // 机器人状态（Python robot.py 每 5s + 每次解析推送）
 socket.on('robot_state', (d) => {
     const link = document.getElementById('robot-link');
-    link.textContent = d.serial ? (d.mqtt ? '机器人: 串口+MQTT' : '机器人: 串口 (MQTT 未连)') : '机器人: 未连接';
+    link.textContent = d.serial ? (d.mqtt ? '机器人: 已连接' : '机器人: 已连接 (HAOS 未连)') : '机器人: 未连接';
     link.style.color = d.serial ? '#1b7a3d' : '#d32f2f';
     const dist = d.distance, blocked = !!d.blocked;
     const chipD = document.getElementById('chip-dist');

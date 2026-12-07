@@ -454,7 +454,7 @@ button.secondary:hover { background: #d0e8e8; }
 .view-toggle:hover { background: #e2e8eb; }
 .demo-btn {
     background: #0f9d9d; color: #fff; border: none; border-radius: 6px;
-    padding: 4px 12px; font-size: 13px; cursor: pointer;
+    padding: 4px 12px; font-size: 13px; cursor: pointer; width: auto;
 }
 .demo-btn:disabled { background: #9db8b8; cursor: wait; }
 .panel-title { display: none; font-size: 14px; color: #2C353A; margin: 0 0 8px; }
