@@ -52,7 +52,7 @@ class RobotLink:
                       "arm_state": None, "arm_rpm": None, "arm_current": None,
                       "arm_ma": None, "arm_tgt": None, "arm_ref_rpm": None,
                       "arm_running": None,
-                      "face_track": False, "face_x": None, "face_y": None,
+                      "face_track": True, "face_x": None, "face_y": None,
                       "track_angle": None, "track_angle2": None, "track_dir1": 1,
                       "track_center2": 45, "track_dir2": 1}
         self._g474_last_seen = 0.0   # 最近一次收到 G474 状态行的时刻 (看门狗用)
@@ -351,9 +351,10 @@ class RobotLink:
         self.mqtt_ok = True
         print(f"[robot] MQTT 已连接 {MQTT_BROKER}:{MQTT_PORT}", flush=True)
         client.subscribe(f"{BASE}/cmd")
-        client.subscribe(f"{BASE}/sensor/track_dir1")   # 回读 retained 方向/中心角标定
+        client.subscribe(f"{BASE}/sensor/track_dir1")   # 回读 retained 方向/中心角/追踪开关（用户最后设置优先于默认）
         client.subscribe(f"{BASE}/sensor/track_dir2")
         client.subscribe(f"{BASE}/sensor/track_center2")
+        client.subscribe(f"{BASE}/sensor/face_track")
         client.publish(f"{BASE}/status", "1", retain=True)
         for kind, uid, name, topic, unit in (
             ("sensor", "homeai_distance", "HomeAI 最小距离", f"{BASE}/sensor/distance", "mm"),
@@ -378,6 +379,16 @@ class RobotLink:
                            json.dumps(cfg, ensure_ascii=False), retain=True)
 
     def _on_mqtt_msg(self, client, userdata, msg):
+        if msg.topic == f"{BASE}/sensor/face_track":   # 重启时 retained 值回读同步（用户最后设置）
+            v = msg.payload.decode("utf-8", "replace").strip().lower()
+            if v in ("1", "true", "on"):
+                self.state["face_track"] = True
+            elif v in ("0", "false", "off"):
+                self.state["face_track"] = False
+            else:
+                return
+            self.emit("robot_state", self.snapshot())
+            return
         if msg.topic == f"{BASE}/sensor/track_dir1":   # 重启时 retained 值回读同步
             v = msg.payload.decode("utf-8", "replace").strip()
             if v in ("1", "-1"):

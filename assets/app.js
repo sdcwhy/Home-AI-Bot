@@ -465,8 +465,8 @@ function robotSend(cmd) {
     if (!socket.connected) { showToast('未连接，命令未发送'); return; }
     socket.emit('robot_cmd', { cmd });
 }
-// 人脸追踪开关（桌面 ft-toggle + 手机 m-ft 共用状态）
-let ftOn = false;
+// 人脸追踪开关（桌面 ft-toggle + 手机 m-ft 共用状态；默认开，robot_state 到达后以服务端为准）
+let ftOn = true;
 function ftSet(on) {
     ftOn = !!on;
     const b = document.getElementById('ft-toggle');
