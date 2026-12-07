@@ -59,8 +59,8 @@
                 </div>
                 <div id="robot-mobile">
                     <div class="m-main">
-                        <button id="btn-demo" class="m-demo">各机构动作自检</button>
-                        <button id="m-estop" class="m-stop">S 全停</button>
+                        <button id="m-estop" class="m-stop m-stop-sm">S 全停</button>
+                        <button id="btn-demo" class="m-demo m-demo-sm">各机构动作自检</button>
                     </div>
                     <div class="m-landscape-grid">
                         <div class="m-left">
@@ -81,8 +81,8 @@
                                 <button class="m-dev-btn" data-dev="g4">小臂</button>
                             </div>
                             <div class="m-dir4">
-                                <button id="m4-u">▲</button><button id="m4-d">▼</button>
-                                <button id="m4-l">◀</button><button id="m4-r">▶</button>
+                                <div></div><button id="m4-u">▲</button><div></div>
+                                <button id="m4-l">◀</button><button id="m4-d">▼</button><button id="m4-r">▶</button>
                             </div>
                             <div class="m-dir4-hint" id="m4-hint"></div>
                         </div>
@@ -104,7 +104,7 @@
                                 <div class="joy-knob" id="joy-knob"></div>
                             </div>
                             <div class="joy-level"><span>速度</span><button class="jl-btn" data-jl="slow">慢</button><button class="jl-btn on" data-jl="mid">中</button><button class="jl-btn" data-jl="fast">快</button></div>
-                            <div class="joy-hint">推动幅度 = 速度（档位内）· 松手自动停</div>
+                            <div class="joy-hint">推动幅度 = 速度（档位内）· 慢25%/中50%/快100% 占空 · 松手自动停</div>
                         </div>
                         <div class="robot-btns">
                             <button data-cmd="F">F 前进</button><button data-cmd="B">B 后退</button>

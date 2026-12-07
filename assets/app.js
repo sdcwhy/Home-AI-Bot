@@ -556,21 +556,25 @@ bindValueInput('g4i-v', () => G4.i, v => G4.i = v, 0.001, 1.0, () => robotSend(`
 // 急停
 tapR(document.getElementById('btn-estop'), () => robotSend('S'));
 // 底盘摇杆: 推动幅度 = 速度（当前档位内）, 松手 = 停（固件 500ms 自动停）—— PC 大 / 手机小 双实例
-const JOY_MS = { slow: 500, mid: 1000, fast: 2000 };
+// 硬件: MX1508 3.3V 直驱 = 固定转速, 无调速脚 → 档位用【占空比】实现:
+//   慢 = 25% 占空 / 中 = 50% / 快 = 100%（持续）, 推动幅度在档位内线性调占空比
+//   固件 F <ms> 只控时长, 所以按 400ms 周期切发短脉冲 (< 500ms 自动停)
+const JOY_DUTY = { slow: 0.25, mid: 0.50, fast: 1.00 };
+const JOY_PERIOD = 400;   // 切发周期 ms
 let joyLevel = 'mid';
 function bindJoy(padId, knobId) {
     const pad = document.getElementById(padId);
     const knob = document.getElementById(knobId);
     const j = { x: 0, y: 0 };
-    let dragging = false, lastSend = 0, lastCmd = '';
+    let dragging = false;
     function send() {
         const mag = Math.min(1, Math.hypot(j.x, j.y));
         if (mag < 0.25) return;
         const cmd = Math.abs(j.x) > Math.abs(j.y) ? (j.x > 0 ? 'E' : 'N') : (j.y < 0 ? 'F' : 'B');
-        const ms = Math.round(50 + (mag - 0.25) / 0.75 * (JOY_MS[joyLevel] - 50));
-        const s = cmd + ' ' + ms;
-        const now = Date.now();
-        if (s !== lastCmd || now - lastSend > 180) { robotSend(s); lastSend = now; lastCmd = s; }
+        const duty = JOY_DUTY[joyLevel] * Math.max(0, (mag - 0.25) / 0.75);
+        if (duty <= 0.02) return;
+        const on = Date.now() % JOY_PERIOD < JOY_PERIOD * duty;   // 周期内"开"相位
+        if (on) robotSend(cmd + ' ' + Math.min(300, Math.round(JOY_PERIOD * duty)));
     }
     function move(e) {
         const r = pad.getBoundingClientRect();

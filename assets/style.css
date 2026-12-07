@@ -494,6 +494,9 @@ body.view-mobile .container {
     grid-template-columns: 1fr; height: auto; padding: 10px 14px; gap: 10px;
     max-width: 520px;
 }
+@media (orientation: landscape) {
+    body.view-mobile .container { max-width: none; }   /* 横屏占满整屏 */
+}
 body.view-mobile .header { padding: 8px 14px; }
 body.view-mobile h1 { font-size: 17px; }
 body.view-mobile .container > .video-panel { display: none; }
@@ -507,11 +510,14 @@ body.view-mobile .card h3 { font-size: 14px; }
 body.view-mobile .status-grid { grid-template-columns: 1fr 1fr; }
 body.view-mobile #details-section.open { grid-template-columns: 1fr; }
 
-.m-main { display: flex; gap: 10px; margin: 8px 0; }
+.m-main { display: flex; gap: 10px; margin: 8px 0; justify-content: space-between; align-items: center; }
 .m-main button {
     flex: 1; height: 54px; border: none; border-radius: 10px;
     font-size: 17px; font-weight: 700; cursor: pointer;
 }
+/* S 全停 靠左, 自检按钮靠右 (远离摇杆, 防误触) */
+.m-stop-sm { flex: 0 0 110px; }
+.m-demo-sm { flex: 1; }
 .m-demo { background: #0f9d9d; color: #fff; }
 .m-demo:disabled { background: #9db8b8; }
 .m-stop { background: #d32f2f; color: #fff; }
@@ -546,7 +552,7 @@ body.view-mobile #details-section.open { grid-template-columns: 1fr; }
 }
 .m-dev-btn { border: none; background: transparent; padding: 7px 0; font-size: 12px; color: #2C353A; cursor: pointer; position: relative; z-index: 1; }
 .m-dev-btn.on { color: #fff; }
-.m-dir4 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.m-dir4 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }   /* 十字形: ▲ / ◀▼▶ */
 .m-dir4 button {
     height: 46px; font-size: 16px; border: 1px solid #d4dfe0; background: #fff;
     color: #2C353A; border-radius: 8px; cursor: pointer;
