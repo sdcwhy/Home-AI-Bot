@@ -629,8 +629,12 @@ const m4info = {
 };
 function m4Show() {
     const d = m4info[mDev.cur];
-    document.getElementById('m4-l').style.display = d.l ? '' : 'none';
-    document.getElementById('m4-r').style.display = d.r ? '' : 'none';
+    // 单轴设备（大臂/小臂）：左右键保留占位但禁用（灰色），十字布局不变
+    for (const [id, on] of [['m4-l', d.l], ['m4-r', d.r]]) {
+        const el = document.getElementById(id);
+        el.disabled = !on;
+        el.classList.toggle('off', !on);
+    }
     document.getElementById('m4-hint').textContent = d.hint;
     const i = ['a', 'arm', 'g4'].indexOf(mDev.cur);
     document.querySelector('#m-dev .m-dev-thumb').style.transform = `translateX(${i * 100}%)`;
@@ -643,6 +647,35 @@ document.querySelectorAll('#m-dev .m-dev-btn').forEach(b => b.addEventListener('
 [['m4-l', 'l'], ['m4-u', 'u'], ['m4-d', 'd'], ['m4-r', 'r']].forEach(([id, k]) =>
     tapR(document.getElementById(id), () => { const d = m4info[mDev.cur]; if (d.fn[k]) d.fn[k](); }));
 m4Show();
+/* ---------- 提醒阈值 (分钟): 久坐 / 喝水间隔 / 离开重置, 即时生效 ---------- */
+const TH = { sed: 45, dri: 30, awy: 1 };
+const thSyncUI = () => {
+    for (const [id, k] of [['sed-v', 'sed'], ['dri-v', 'dri'], ['awy-v', 'awy'], ['m-sed-v', 'sed'], ['m-dri-v', 'dri']]) {
+        const el = document.getElementById(id);
+        if (!el) continue;
+        if (el.tagName === 'INPUT') el.value = TH[k]; else el.textContent = TH[k];
+    }
+};
+const thSend = () => emitAction('config_update', { sedentary_min: TH.sed, drink_min: TH.dri, away_min: TH.awy });
+const thAdj = (id, k, delta, lo, hi) => tapR(document.getElementById(id), () => {
+    TH[k] = Math.max(lo, Math.min(hi, TH[k] + delta));
+    thSyncUI(); thSend();
+});
+thAdj('sed-m', 'sed', -5, 5, 240); thAdj('sed-p', 'sed', 5, 5, 240);
+thAdj('dri-m', 'dri', -5, 5, 240); thAdj('dri-p', 'dri', 5, 5, 240);
+thAdj('awy-m', 'awy', -1, 1, 120); thAdj('awy-p', 'awy', 1, 1, 120);
+thAdj('m-sed-m', 'sed', -5, 5, 240); thAdj('m-sed-p', 'sed', 5, 5, 240);
+thAdj('m-dri-m', 'dri', -5, 5, 240); thAdj('m-dri-p', 'dri', 5, 5, 240);
+bindValueInput('sed-v', () => TH.sed, v => TH.sed = v, 5, 240, thSend);
+bindValueInput('dri-v', () => TH.dri, v => TH.dri = v, 5, 240, thSend);
+bindValueInput('awy-v', () => TH.awy, v => TH.awy = v, 1, 120, thSend);
+socket.on('config_values', (d) => {
+    if (!d) return;
+    if (d.sedentary_min) TH.sed = d.sedentary_min;
+    if (d.drink_min) TH.dri = d.drink_min;
+    if (d.away_min) TH.awy = d.away_min;
+    thSyncUI();
+});
 // 手机版急停
 tapR(document.getElementById('m-estop'), () => robotSend('S'));
 // 全动作：各机构按顺序各动作一遍

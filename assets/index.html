@@ -81,10 +81,17 @@
                                 <button class="m-dev-btn" data-dev="g4">小臂</button>
                             </div>
                             <div class="m-dir4">
-                                <div></div><button id="m4-u">▲</button><div></div>
-                                <button id="m4-l">◀</button><button id="m4-d">▼</button><button id="m4-r">▶</button>
+                                <button id="m4-u" class="m4-u">▲</button>
+                                <button id="m4-l" class="m4-l">◀</button>
+                                <div class="m-dir4-dot"></div>
+                                <button id="m4-r" class="m4-r">▶</button>
+                                <button id="m4-d" class="m4-d">▼</button>
                             </div>
                             <div class="m-dir4-hint" id="m4-hint"></div>
+                            <div class="m-thr">
+                                <span>久坐 <button id="m-sed-m">−</button><b id="m-sed-v">45</b><button id="m-sed-p">＋</b> 分</span>
+                                <span>喝水 <button id="m-dri-m">−</button><b id="m-dri-v">30</b><button id="m-dri-p">＋</b> 分</span>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -95,6 +102,7 @@
                     <button class="robot-tab" data-rp="arm">大臂</button>
                     <button class="robot-tab" data-rp="g4">小臂</button>
                     <button class="robot-tab" data-rp="sen">超声波</button>
+                    <button class="robot-tab" data-rp="rem">提醒阈值</button>
                 </div>
                 <div class="robot-panels">
                     <div class="robot-panel on" id="rp-chassis">
@@ -169,6 +177,13 @@
                         </div>
                         <div class="robot-stat" id="sen-ch">各通道: --</div>
                         <div class="robot-stat">低于阈值时 F 前进被拦 · 边缘列角度大不准, 4ch 已排除</div>
+                    </div>
+                    <div class="robot-panel" id="rp-rem">
+                        <h3 class="panel-title">提醒阈值（分钟，即时生效）</h3>
+                        <div class="robot-adj"><label>久坐</label><button id="sed-m">−</button><input id="sed-v" class="adj-in" value="45"><button id="sed-p">＋</button></div>
+                        <div class="robot-adj"><label>喝水间隔</label><button id="dri-m">−</button><input id="dri-v" class="adj-in" value="30"><button id="dri-p">＋</button></div>
+                        <div class="robot-adj"><label>离开重置</label><button id="awy-m">−</button><input id="awy-v" class="adj-in" value="1"><button id="awy-p">＋</button></div>
+                        <div class="robot-stat">久坐=连续在场超过该值提醒 · 喝水间隔=距上次喝水超过该值提醒 · 离开重置=离开画面该分钟数后重置久坐计时</div>
                     </div>
                 </div>
             </div>

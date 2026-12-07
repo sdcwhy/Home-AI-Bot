@@ -118,6 +118,7 @@ def on_get_state(sid, data=None):
     ui.send_message("health_update", snap["health"], sid)
     ui.send_message("robot_state", _robot.snapshot(), sid)
     ui.send_message("camera_config", _camera_cfg(), sid)
+    ui.send_message("config_values", _config_values(), sid)
 
 
 def on_camera_config(sid, data=None):
@@ -147,6 +148,41 @@ def on_camera_config(sid, data=None):
     threading.Thread(target=worker, daemon=True, name="camera-swap").start()
 
 
+def _config_values() -> dict:
+    """当前提醒阈值（分钟），给网页显示。"""
+    from config import Config
+    return {"sedentary_min": round(Config.SEDENTARY_THRESHOLD / 60),
+            "drink_min": round(Config.DRINK_INTERVAL / 60),
+            "away_min": max(1, round(Config.AWAY_RESET_TIME / 60))}
+
+
+def on_config_update(sid, data=None):
+    """网页调提醒阈值（分钟）：久坐 / 喝水间隔 / 离开重置，即时生效。
+
+    久坐阈值、离开重置在 health.py 里每次 tick 直接读 Config，改类属性立即生效；
+    喝水间隔在 HealthState 实例里有一份拷贝（drink_interval），需要同步。
+    """
+    data = data or {}
+    from config import Config
+    applied = []
+
+    def apply(key, attr, lo, hi):
+        if key not in data:
+            return
+        v = max(lo, min(hi, int(float(data[key]))))
+        setattr(Config, attr, v * 60)
+        applied.append(f"{key}={v}min")
+
+    apply("sedentary_min", "SEDENTARY_THRESHOLD", 5, 240)
+    apply("drink_min", "DRINK_INTERVAL", 5, 240)
+    apply("away_min", "AWAY_RESET_TIME", 1, 120)
+    if _engine is not None:
+        _engine.health.state.drink_interval = Config.DRINK_INTERVAL
+    vals = _config_values()
+    print(f"[config] 提醒阈值 {' '.join(applied) or '(无变更)'} -> {vals}", flush=True)
+    ui.send_message("config_values", vals)   # 广播：所有网页同步显示
+
+
 def run_action(sid, action) -> None:
     """在后台线程里执行网页操作，完成后把结果发回给这个网页。"""
     def worker():
@@ -173,6 +209,7 @@ ui.on_message("drink_confirmed", lambda sid, data=None: run_action(sid, with_eng
 ui.on_message("recalibrate", lambda sid, data=None: run_action(sid, with_engine(lambda e: e.recalibrate())))
 ui.on_message("robot_cmd", lambda sid, data=None: run_action(sid, lambda: _robot.handle_ui_cmd(data)))
 ui.on_message("camera_config", on_camera_config)
+ui.on_message("config_update", on_config_update)
 
 
 # ---------------- MJPEG 画面 ----------------
