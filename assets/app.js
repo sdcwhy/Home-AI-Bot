@@ -487,38 +487,96 @@ adj('arm-step-m', 'armst', -1, 1, 30); adj('arm-step-p', 'armst', 1, 1, 30);
 adj('g4-rpm-m', 'g4rpm', -50, 0, 1000); adj('g4-rpm-p', 'g4rpm', 50, 0, 1000);
 // 急停
 tapR(document.getElementById('btn-estop'), () => robotSend('S'));
-// 摇杆（底盘四向，松手 = 固件 500ms 自动停）
-const joyPad = document.getElementById('joy-pad');
-const joyKnob = document.getElementById('joy-knob');
-const joy = { x: 0, y: 0 };
-let joyDrag = false;
-function joyMove(e) {
-    const r = joyPad.getBoundingClientRect();
-    let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
-    const m = r.width / 2 - 8;
-    const d = Math.hypot(dx, dy);
-    if (d > m) { dx = dx / d * m; dy = dy / d * m; }
-    joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
-    joy.x = dx / m; joy.y = dy / m;
+// 摇杆（底盘四向，松手 = 固件 500ms 自动停）—— 电脑版大 / 手机版小 双实例
+function bindJoy(padId, knobId, stopId) {
+    const pad = document.getElementById(padId);
+    const knob = document.getElementById(knobId);
+    const j = { x: 0, y: 0 };
+    let dragging = false;
+    function move(e) {
+        const r = pad.getBoundingClientRect();
+        let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+        const m = r.width / 2 - 8;
+        const d = Math.hypot(dx, dy);
+        if (d > m) { dx = dx / d * m; dy = dy / d * m; }
+        knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+        j.x = dx / m; j.y = dy / m;
+    }
+    pad.addEventListener('pointerdown', e => {
+        if (e.target.id === stopId) return;
+        dragging = true; pad.setPointerCapture(e.pointerId); move(e);
+    });
+    pad.addEventListener('pointermove', e => { if (dragging) move(e); });
+    ['pointerup', 'pointercancel'].forEach(ev => pad.addEventListener(ev, () => {
+        dragging = false; knob.style.transform = 'translate(-50%, -50%)'; j.x = 0; j.y = 0;
+    }));
+    tapR(document.getElementById(stopId), () => robotSend('S'));
+    setInterval(() => {
+        const dz = 0.25;
+        let c = null;
+        if (j.y < -dz) c = 'F ' + R.ms;
+        else if (j.y > dz) c = 'B ' + R.ms;
+        else if (j.x > dz) c = 'E ' + R.ms;
+        else if (j.x < -dz) c = 'N ' + R.ms;
+        if (c) robotSend(c);
+    }, 350);
 }
-joyPad.addEventListener('pointerdown', e => {
-    if (e.target.id === 'joy-stop') return;
-    joyDrag = true; joyPad.setPointerCapture(e.pointerId); joyMove(e);
+bindJoy('joy-pad', 'joy-knob', 'joy-stop');
+bindJoy('m-joy-pad', 'm-joy-knob', 'm-joy-stop');
+// 手机版快捷按钮（点按 = 一次动作）
+tapR(document.getElementById('m-estop'), () => robotSend('S'));
+tapR(document.getElementById('m-a1-l'), () => { R.a1 = clampR(R.a1 - R.a1st, 0, 180); document.getElementById('a1-v').textContent = R.a1; robotSend(`A 1 ${R.a1} ${R.spd}`); });
+tapR(document.getElementById('m-a1-r'), () => { R.a1 = clampR(R.a1 + R.a1st, 0, 180); document.getElementById('a1-v').textContent = R.a1; robotSend(`A 1 ${R.a1} ${R.spd}`); });
+tapR(document.getElementById('m-a2-u'), () => { R.a2 = clampR(R.a2 - R.a2st, 0, 180); document.getElementById('a2-v').textContent = R.a2; robotSend(`A 2 ${R.a2} ${R.spd}`); });
+tapR(document.getElementById('m-a2-d'), () => { R.a2 = clampR(R.a2 + R.a2st, 0, 180); document.getElementById('a2-v').textContent = R.a2; robotSend(`A 2 ${R.a2} ${R.spd}`); });
+tapR(document.getElementById('m-arm'), () => { robotSend('R 3 3 ' + R.spd); setTimeout(() => robotSend('R 3 -3 ' + R.spd), 950); });
+tapR(document.getElementById('m-g4'), () => { robotSend('JS ' + Math.min(R.g4rpm, 300)); setTimeout(() => robotSend('JP'), 1500); setTimeout(() => robotSend('J'), 1900); });
+// 全动作：各机构按顺序各动作一遍
+const sleepR = ms => new Promise(r => setTimeout(r, ms));
+let demoBusy = false;
+async function demoRun() {
+    if (demoBusy) return;
+    if (!socket.connected) { showToast('未连接，无法执行'); return; }
+    demoBusy = true;
+    const btns = [document.getElementById('btn-demo'), document.getElementById('btn-demo-pc')];
+    btns.forEach(b => b.disabled = true);
+    showToast('🎬 全动作：底盘→云台→大臂→小臂');
+    const seq = [
+        ['F ' + R.ms, 1000], ['S', 350],
+        ['B ' + R.ms, 1000], ['S', 350],
+        ['A 1 95 ' + R.spd, 800], ['A 1 90 ' + R.spd, 800],
+        ['A 2 95 ' + R.spd, 800], ['A 2 90 ' + R.spd, 800],
+        ['R 3 3 ' + R.spd, 950], ['R 3 -3 ' + R.spd, 950],
+        ['JS ' + Math.min(R.g4rpm, 300), 1600], ['JP', 500], ['J', 500],
+        ['S', 350],
+    ];
+    for (const [cmd, wait] of seq) { robotSend(cmd); await sleepR(wait); }
+    showToast('🎬 全动作完成');
+    btns.forEach(b => b.disabled = false);
+    demoBusy = false;
+}
+tapR(document.getElementById('btn-demo'), demoRun);
+tapR(document.getElementById('btn-demo-pc'), demoRun);
+// 手机版 / 电脑版 切换（默认手机版）
+const btnView = document.getElementById('btn-view');
+let curView = localStorage.getItem('hbot_view') || 'mobile';
+function applyView() {
+    document.body.classList.toggle('view-mobile', curView === 'mobile');
+    document.body.classList.toggle('view-pc', curView === 'pc');
+    btnView.textContent = curView === 'mobile' ? '🖥 电脑版' : '📱 手机版';
+}
+btnView.addEventListener('click', () => {
+    curView = curView === 'mobile' ? 'pc' : 'mobile';
+    localStorage.setItem('hbot_view', curView);
+    applyView();
 });
-joyPad.addEventListener('pointermove', e => { if (joyDrag) joyMove(e); });
-['pointerup', 'pointercancel'].forEach(ev => joyPad.addEventListener(ev, () => {
-    joyDrag = false; joyKnob.style.transform = 'translate(-50%, -50%)'; joy.x = 0; joy.y = 0;
-}));
-tapR(document.getElementById('joy-stop'), () => robotSend('S'));
-setInterval(() => {
-    const dz = 0.25;
-    let c = null;
-    if (joy.y < -dz) c = 'F ' + R.ms;
-    else if (joy.y > dz) c = 'B ' + R.ms;
-    else if (joy.x > dz) c = 'E ' + R.ms;
-    else if (joy.x < -dz) c = 'N ' + R.ms;
-    if (c) robotSend(c);
-}, 350);
+applyView();
+// 手机版摄像头默认隐藏，点 📷 展开 / 收起
+const btnCam = document.getElementById('btn-cam');
+btnCam.addEventListener('click', () => {
+    const on = document.body.classList.toggle('video-on');
+    btnCam.classList.toggle('active', on);
+});
 // 机器人状态（Python robot.py 每 5s + 每次解析推送）
 socket.on('robot_state', (d) => {
     const link = document.getElementById('robot-link');

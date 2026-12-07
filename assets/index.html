@@ -10,6 +10,7 @@
     <header class="header">
         <h1 class="arduino-text">Home AI Bot</h1>
         <div class="header-right">
+            <button id="btn-view" class="view-toggle" title="切换手机版 / 电脑版显示">🖥 电脑版</button>
             <label class="switch-label" title="显示或隐藏表情线索和姿态指标">
                 <input type="checkbox" id="toggle-features" onchange="setFeatureVisible(this.checked)">
                 <span>显示指标明细</span>
@@ -30,7 +31,7 @@
     </div>
 
     <div class="container">
-        <div class="video-panel">
+        <div class="video-panel" id="video-panel">
             <div id="video-placeholder" class="video-placeholder">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
                     <path d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
@@ -52,12 +53,29 @@
 
         <div class="emotion-panel">
             <div class="card robot-card">
-                <h3>机器人控制 <span id="robot-link" class="robot-link">机器人: --</span></h3>
+                <h3>机器人控制 <span id="robot-link" class="robot-link">机器人: --</span><button id="btn-demo-pc" class="demo-btn" title="底盘→云台→大臂→小臂，各动作一遍">🎬 全动作</button></h3>
                 <div class="robot-chips">
                     <span class="chip" id="chip-dist">D --</span>
                     <span class="chip" id="chip-thr">阈值 100</span>
                     <span class="chip" id="chip-arm">小臂 --</span>
                     <button class="chip chip-stop" id="btn-estop">S 全停</button>
+                </div>
+                <div id="robot-mobile">
+                    <div class="m-main">
+                        <button id="btn-demo" class="m-demo">🎬 全动作</button>
+                        <button id="m-estop" class="m-stop">S 全停</button>
+                    </div>
+                    <div class="m-joyrow">
+                        <div class="joy-pad m-joy" id="m-joy-pad">
+                            <div class="joy-knob" id="m-joy-knob"></div>
+                            <button class="joy-stop" id="m-joy-stop">停</button>
+                        </div>
+                        <div class="m-quick">
+                            <button id="m-a1-l">A1◀</button><button id="m-a1-r">A1▶</button>
+                            <button id="m-a2-u">A2▲</button><button id="m-a2-d">A2▼</button>
+                            <button id="m-arm">大臂</button><button id="m-g4">小臂</button>
+                        </div>
+                    </div>
                 </div>
                 <div class="robot-tabs">
                     <button class="robot-tab on" data-rp="chassis">底盘</button>
@@ -69,6 +87,7 @@
                 </div>
                 <div class="robot-panels">
                     <div class="robot-panel on" id="rp-chassis">
+                        <h3 class="panel-title">底盘（摇杆 / 前后左右）</h3>
                         <div class="robot-joy">
                             <div class="joy-pad" id="joy-pad">
                                 <div class="joy-knob" id="joy-knob"></div>
@@ -83,6 +102,7 @@
                         <div class="robot-adj"><label>时长 ms</label><button id="ms-m">−</button><span id="ms-v">500</span><button id="ms-p">＋</button></div>
                     </div>
                     <div class="robot-panel" id="rp-a1">
+                        <h3 class="panel-title">云台左右 A1（摄像机左右）</h3>
                         <div class="robot-btns robot-big">
                             <button id="a1-l">◀ 左</button><button id="a1-r">右 ▶</button>
                         </div>
@@ -91,6 +111,7 @@
                         <div class="robot-stat">角度 <b id="a1-v">90</b>° · A1 (摄像机左右) · 点按一步 / 按住连动</div>
                     </div>
                     <div class="robot-panel" id="rp-a2">
+                        <h3 class="panel-title">云台上下 A2（摄像机上下）</h3>
                         <div class="robot-btns robot-big">
                             <button id="a2-u">▲ 上</button><button id="a2-d">下 ▼</button>
                         </div>
@@ -98,6 +119,7 @@
                         <div class="robot-stat">角度 <b id="a2-v">90</b>° · A2 (摄像机上下)</div>
                     </div>
                     <div class="robot-panel" id="rp-arm">
+                        <h3 class="panel-title">大臂（R3 通道）</h3>
                         <div class="robot-btns robot-big">
                             <button id="arm-u">▲ 上</button><button id="arm-d">下 ▼</button>
                         </div>
@@ -106,6 +128,7 @@
                         <div class="robot-stat">累计 <b id="arm-v">0</b>° · R3 通道</div>
                     </div>
                     <div class="robot-panel" id="rp-g4">
+                        <h3 class="panel-title">小臂 G474（J 透传）</h3>
                         <div class="robot-btns">
                             <button id="g4-start">启动 (JS)</button><button id="g4-stop">停止 (JP)</button>
                             <button id="g4-clr">清故障 (JCLR)</button><button id="g4-q">查状态 (J)</button>
@@ -114,6 +137,7 @@
                         <div class="robot-stat">state <b id="g4-state">--</b> · 转速 <b id="g4-rpm">--</b> rpm · <b id="g4-amp">--</b> A</div>
                     </div>
                     <div class="robot-panel" id="rp-sen">
+                        <h3 class="panel-title">超声波 SEN0628（避障阈值）</h3>
                         <div class="robot-bigdist" id="sen-dist">--</div>
                         <div class="robot-stat" id="sen-note">等待数据…</div>
                         <div class="robot-adj"><label>阈值 U</label><button id="thr-m">−</button><span id="thr-v">100</span><button id="thr-p">＋</button></div>
@@ -195,6 +219,7 @@
         </div>
     </div>
 
+    <button id="btn-cam" class="cam-fab" title="显示 / 隐藏摄像头画面">📷</button>
     <div id="toast" class="toast"></div>
 
     <script src="libs/socket.io.min.js"></script>
