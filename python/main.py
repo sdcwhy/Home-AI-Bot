@@ -18,6 +18,7 @@
 import os
 import sys
 import threading
+import time
 import traceback
 
 os.environ.setdefault("GLOG_minloglevel", "2")  # 压掉 mediapipe C++ 日志
@@ -40,7 +41,15 @@ JPEG_QUALITY = 60          # 网页预览画面的 JPEG 质量
 # 在笔记本上运行 tools/stream_sender.py，再把它打印的地址填到这里，如 "http://192.168.1.10:8554/stream.mjpg"。
 # 留空 = 使用 USB 摄像头。这个功能由 stream_source.py 实现，后期可连同本配置一起删除。
 STREAM_URL = ""
+# 网页端「网络摄像头」地址默认值 = PC 上 tools/stream_sender.py 的推流地址（PC = 192.168.1.2:8554）
+DEFAULT_STREAM_URL = "http://192.168.1.2:8554/stream.mjpg"
 # ======================================================================
+
+
+def _camera_cfg() -> dict:
+    return {"source": "stream" if STREAM_URL else "usb",
+            "index": CAMERA_INDEX,
+            "url": STREAM_URL or DEFAULT_STREAM_URL}
 
 ui = WebUI()
 print("[app] WebUI ready — open http://<board-ip>:7000", flush=True)
@@ -93,6 +102,34 @@ def on_get_state(sid, data=None):
         ui.send_message("emotion_update", snap["emotion"], sid)
     ui.send_message("health_update", snap["health"], sid)
     ui.send_message("robot_state", _robot.snapshot(), sid)
+    ui.send_message("camera_config", _camera_cfg(), sid)
+
+
+def on_camera_config(sid, data=None):
+    """网页端切换摄像头源（USB 本机 / 网络推流），然后热重启引擎。"""
+    global CAMERA_INDEX, STREAM_URL
+    data = data or {}
+    try:
+        if data.get("source") == "stream":
+            STREAM_URL = (data.get("url") or "").strip()
+        else:
+            STREAM_URL = ""
+            CAMERA_INDEX = int(data.get("index", CAMERA_INDEX))
+    except (TypeError, ValueError):
+        return
+    print(f"[app] 摄像头源切换：推流={STREAM_URL or '关'} USB序号={CAMERA_INDEX}", flush=True)
+
+    def worker():
+        try:
+            if _engine is not None:
+                _engine.stop()
+            time.sleep(0.5)
+            start_engine()
+            emit("engine_status", _status)
+            ui.send_message("camera_config", _camera_cfg(), sid)
+        except Exception:  # noqa: BLE001
+            traceback.print_exc()
+    threading.Thread(target=worker, daemon=True, name="camera-swap").start()
 
 
 def run_action(sid, action) -> None:
@@ -120,6 +157,7 @@ ui.on_message("get_state", on_get_state)
 ui.on_message("drink_confirmed", lambda sid, data=None: run_action(sid, with_engine(lambda e: e.confirm_drink())))
 ui.on_message("recalibrate", lambda sid, data=None: run_action(sid, with_engine(lambda e: e.recalibrate())))
 ui.on_message("robot_cmd", lambda sid, data=None: run_action(sid, lambda: _robot.handle_ui_cmd(data)))
+ui.on_message("camera_config", on_camera_config)
 
 
 # ---------------- MJPEG 画面 ----------------

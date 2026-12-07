@@ -456,7 +456,30 @@ button.secondary:hover { background: #d0e8e8; }
 .demo-btn:disabled { background: #9db8b8; cursor: wait; }
 .panel-title { display: none; font-size: 14px; color: #2C353A; margin: 0 0 8px; }
 
-/* ---- 手机版（默认）：一屏显示主要控制，摄像头默认隐藏 ---- */
+/* ---- 详情区（默认收起，两版一致） ---- */
+.details-toggle {
+    width: 100%; padding: 10px; border: 1px solid #cfd8dc; border-radius: 10px;
+    background: #fff; font-size: 14px; cursor: pointer; color: #3a4a52;
+}
+.details-toggle:hover { background: #eef2f4; }
+#details-section { display: none; }
+#details-section.open { display: grid; gap: 10px; }
+/* 详情内的小摄像头窗口 */
+.video-small {
+    position: relative; background: #2C353A; border-radius: 10px; overflow: hidden;
+    min-height: 120px; max-height: 180px;
+}
+.video-small img { width: 100%; height: 100%; max-height: 180px; object-fit: contain; }
+.video-small img[src=""], .video-small img:not([src]) { opacity: 0; }
+.video-small .video-placeholder { background: linear-gradient(135deg, #1a1a2e, #2C353A); }
+/* 摄像头源选择 */
+.cam-src-row { display: flex; gap: 16px; margin: 4px 0 8px; font-size: 14px; }
+.cam-src-row label { display: flex; align-items: center; gap: 4px; cursor: pointer; }
+#cam-idx { width: 56px; padding: 4px 6px; border: 1px solid #d4dfe0; border-radius: 6px; }
+#cam-url { flex: 1; min-width: 180px; padding: 4px 8px; border: 1px solid #d4dfe0; border-radius: 6px; font-size: 13px; }
+.cam-apply { margin-top: 8px; }
+
+/* ---- 手机版（默认）：一屏显示主要控制，详情默认收起 ---- */
 #robot-mobile { display: none; }
 body.view-mobile .container {
     grid-template-columns: 1fr; height: auto; padding: 10px 14px; gap: 10px;
@@ -465,12 +488,6 @@ body.view-mobile .container {
 body.view-mobile .header { padding: 8px 14px; }
 body.view-mobile h1 { font-size: 17px; }
 body.view-mobile .video-panel { display: none; }
-body.view-mobile.video-on .video-panel {
-    display: flex; position: fixed; top: 56px; right: 10px; z-index: 50;
-    width: 200px; height: 150px; min-height: 0;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35); border: 2px solid #0f9d9d;
-}
-body.view-mobile .cam-fab { display: block; }
 body.view-mobile .robot-tabs, body.view-mobile .robot-panels { display: none; }
 body.view-mobile #robot-mobile { display: block; }
 body.view-mobile .chip-stop { display: none; }
@@ -478,6 +495,7 @@ body.view-mobile .emotion-panel { gap: 8px; }
 body.view-mobile .card { padding: 10px 12px; }
 body.view-mobile .card h3 { font-size: 14px; }
 body.view-mobile .status-grid { grid-template-columns: 1fr 1fr; }
+body.view-mobile #details-section.open { grid-template-columns: 1fr; }
 
 .m-main { display: flex; gap: 10px; margin: 8px 0; }
 .m-main button {
@@ -496,24 +514,28 @@ body.view-mobile .status-grid { grid-template-columns: 1fr 1fr; }
     background: #f3f7f7; font-size: 13px; cursor: pointer;
 }
 .m-quick button:active { background: #d8ecec; }
-.cam-fab {
-    display: none; position: fixed; bottom: 16px; right: 14px; z-index: 60;
-    width: 44px; height: 44px; border-radius: 50%; border: none;
-    background: #0f9d9d; color: #fff; font-size: 19px; cursor: pointer;
-    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
-}
-.cam-fab.active { background: #d32f2f; }
 
-/* ---- 电脑版：全显示不折叠，每个机构单独区域 ---- */
+/* ---- 电脑版：左列小摄像头，右列机器人独立区域 + 详情 ---- */
+body.view-pc .container {
+    grid-template-columns: 340px 1fr; max-width: 1500px; height: auto;
+    gap: 16px; align-items: start;
+}
+body.view-pc .video-panel {
+    height: auto; min-height: 0; max-height: 240px; aspect-ratio: 4 / 3;
+    flex-shrink: 0;
+}
+body.view-pc .emotion-panel { gap: 12px; overflow-y: visible; }
 body.view-pc #robot-mobile { display: none; }
 body.view-pc .robot-tabs { display: none; }
 body.view-pc .robot-panel { display: flex !important; }
 body.view-pc .robot-panels {
-    display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px;
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;
 }
 body.view-pc .robot-panel {
     border: 1px solid #e0e6e9; border-radius: 10px; padding: 10px 12px;
     background: #fff;
 }
 body.view-pc .panel-title { display: block; }
-body.view-pc .container { max-width: 1500px; }
+body.view-pc #details-section.open { grid-template-columns: 1fr 1fr; align-items: start; }
+body.view-pc #details-section.open .video-small,
+body.view-pc #details-section.open #cam-card { grid-column: 1 / -1; }

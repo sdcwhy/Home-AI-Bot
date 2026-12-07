@@ -11,10 +11,6 @@
         <h1 class="arduino-text">Home AI Bot</h1>
         <div class="header-right">
             <button id="btn-view" class="view-toggle" title="切换手机版 / 电脑版显示">🖥 电脑版</button>
-            <label class="switch-label" title="显示或隐藏表情线索和姿态指标">
-                <input type="checkbox" id="toggle-features" onchange="setFeatureVisible(this.checked)">
-                <span>显示指标明细</span>
-            </label>
             <span id="status" class="emotion-status disconnected">未连接</span>
         </div>
     </header>
@@ -146,6 +142,26 @@
                 </div>
             </div>
 
+            <button id="btn-details" class="details-toggle" title="展开 / 收起监控详情">📋 显示详情</button>
+            <div id="details-section">
+            <div class="video-panel video-small" id="video-panel-m">
+                <div id="video-placeholder-m" class="video-placeholder">
+                    <span>无视频信号</span>
+                </div>
+                <img id="video-m" src="" alt="监控画面">
+            </div>
+
+            <div class="card" id="cam-card">
+                <h3>摄像头源</h3>
+                <div class="cam-src-row">
+                    <label><input type="radio" name="cam-src" value="usb" checked> USB 摄像头</label>
+                    <label><input type="radio" name="cam-src" value="stream"> 网络摄像头</label>
+                </div>
+                <div class="robot-adj" id="cam-usb-row"><label>序号</label><input id="cam-idx" type="number" value="2" min="0" max="8"></div>
+                <div class="robot-adj" id="cam-url-row" style="display:none"><label>地址</label><input id="cam-url" type="text" value="http://192.168.1.2:8554/stream.mjpg"></div>
+                <button id="cam-apply" class="demo-btn cam-apply">应用</button>
+            </div>
+
             <div class="card">
                 <h3>当前状态</h3>
                 <div class="status-grid">
@@ -216,6 +232,7 @@
             </div>
 
             <div id="error-container" class="error-message" style="display: none;"></div>
+            </div>
         </div>
     </div>
 

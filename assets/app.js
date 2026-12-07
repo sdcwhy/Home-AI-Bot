@@ -30,22 +30,11 @@ let engineStatus = { text: '正在连接…', error: null, running: false };
 
 document.addEventListener('DOMContentLoaded', () => {
     initVideoStream();
-    setFeatureVisible(localStorage.getItem('showFeatures') === '1', false);
 });
 
-// 右上角开关：同时显示或隐藏「表情线索」和「姿态指标」两张卡片，默认隐藏，选择保存在浏览器里
-function setFeatureVisible(on, save = true) {
-    for (const id of ['feature-card', 'posture-card']) {
-        document.getElementById(id).style.display = on ? '' : 'none';
-    }
-    document.getElementById('toggle-features').checked = on;
-    if (save) localStorage.setItem('showFeatures', on ? '1' : '0');
-}
-
-function initVideoStream() {
-    const videoImg = document.getElementById('video');
-    const placeholder = document.getElementById('video-placeholder');
-
+function wireVideo(imgId, phId) {
+    const videoImg = document.getElementById(imgId);
+    const placeholder = document.getElementById(phId);
     videoImg.onload = function() {
         if (placeholder) placeholder.classList.add('hidden');
         if (videoReconnectTimer) {
@@ -53,7 +42,6 @@ function initVideoStream() {
             videoReconnectTimer = null;
         }
     };
-
     videoImg.onerror = function() {
         if (placeholder) placeholder.classList.remove('hidden');
         // 视频流还没准备好或断开，3秒后自动重连
@@ -64,8 +52,29 @@ function initVideoStream() {
             }, 3000);
         }
     };
+    return videoImg;
+}
 
-    videoImg.src = '/video_feed';
+function initVideoStream() {
+    const video = wireVideo('video', 'video-placeholder');
+    wireVideo('video-m', 'video-placeholder-m');
+    routeVideo(video);
+}
+
+// 视频路由：电脑版用大窗口 #video，手机版用详情里的小窗口 #video-m，同时只有一个 MJPEG 连接
+function routeVideo() {
+    const v = document.getElementById('video');
+    const vm = document.getElementById('video-m');
+    const pc = document.body.classList.contains('view-pc');
+    if (pc) {
+        if (!v.getAttribute('src')) v.src = '/video_feed';
+        vm.removeAttribute('src');
+    } else {
+        v.removeAttribute('src');
+        const open = document.getElementById('details-section').classList.contains('open');
+        if (open) vm.src = '/video_feed';
+        else vm.removeAttribute('src');
+    }
 }
 
 // 状态徽标 = 连接状态 + 引擎状态
@@ -564,6 +573,7 @@ function applyView() {
     document.body.classList.toggle('view-mobile', curView === 'mobile');
     document.body.classList.toggle('view-pc', curView === 'pc');
     btnView.textContent = curView === 'mobile' ? '🖥 电脑版' : '📱 手机版';
+    routeVideo();
 }
 btnView.addEventListener('click', () => {
     curView = curView === 'mobile' ? 'pc' : 'mobile';
@@ -571,11 +581,38 @@ btnView.addEventListener('click', () => {
     applyView();
 });
 applyView();
-// 手机版摄像头默认隐藏，点 📷 展开 / 收起
-const btnCam = document.getElementById('btn-cam');
-btnCam.addEventListener('click', () => {
-    const on = document.body.classList.toggle('video-on');
-    btnCam.classList.toggle('active', on);
+// 显示详情 / 隐藏详情（默认收起；手机版摄像头窗口在详情内）
+const btnDetails = document.getElementById('btn-details');
+const detailsSection = document.getElementById('details-section');
+btnDetails.addEventListener('click', () => {
+    const open = detailsSection.classList.toggle('open');
+    btnDetails.textContent = open ? '📋 隐藏详情' : '📋 显示详情';
+    routeVideo();
+});
+// 摄像头源选择（USB / 网络推流）
+const camUrlRow = document.getElementById('cam-url-row');
+const camUsbRow = document.getElementById('cam-usb-row');
+function syncCamRows() {
+    const stream = document.querySelector('input[name="cam-src"]:checked').value === 'stream';
+    camUrlRow.style.display = stream ? '' : 'none';
+    camUsbRow.style.display = stream ? 'none' : '';
+}
+document.querySelectorAll('input[name="cam-src"]').forEach(r => r.addEventListener('change', syncCamRows));
+document.getElementById('cam-apply').addEventListener('click', () => {
+    const stream = document.querySelector('input[name="cam-src"]:checked').value === 'stream';
+    const cfg = stream
+        ? { source: 'stream', url: document.getElementById('cam-url').value.trim() }
+        : { source: 'usb', index: parseInt(document.getElementById('cam-idx').value, 10) || 0 };
+    socket.emit('camera_config', cfg);
+    showToast('正在切换摄像头源…');
+});
+socket.on('camera_config', (d) => {
+    const stream = d.source === 'stream';
+    const rb = document.querySelector(`input[name="cam-src"][value="${stream ? 'stream' : 'usb'}"]`);
+    if (rb) rb.checked = true;
+    if (d.index !== undefined) document.getElementById('cam-idx').value = d.index;
+    if (d.url) document.getElementById('cam-url').value = d.url;
+    syncCamRows();
 });
 // 机器人状态（Python robot.py 每 5s + 每次解析推送）
 socket.on('robot_state', (d) => {
