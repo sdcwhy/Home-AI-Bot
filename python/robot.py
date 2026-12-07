@@ -52,7 +52,8 @@ class RobotLink:
                       "arm_state": None, "arm_rpm": None, "arm_current": None,
                       "arm_ma": None, "arm_tgt": None, "arm_ref_rpm": None,
                       "arm_running": None,
-                      "face_track": False, "face_x": None, "track_angle": None}
+                      "face_track": False, "face_x": None, "face_y": None,
+                      "track_angle": None, "track_angle2": None}
         self._g474_last_seen = 0.0   # 最近一次收到 G474 状态行的时刻 (看门狗用)
         self._cmd_q = []          # 待发命令 (MQTT/网页来源统一走这里)
         self._cmd_q_lock = threading.Lock()

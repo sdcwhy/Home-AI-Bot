@@ -811,6 +811,10 @@ socket.on('robot_state', (d) => {
     ftSet(d.face_track);   // 人脸追踪开关状态同步
     const ftX = document.getElementById('ft-x');
     if (ftX) ftX.textContent = (d.face_x === null || d.face_x === undefined) ? '--' : d.face_x;
+    const ftY = document.getElementById('ft-y');
+    if (ftY) ftY.textContent = (d.face_y === null || d.face_y === undefined) ? '--' : d.face_y;
     const ftA = document.getElementById('ft-angle');
     if (ftA) ftA.textContent = (d.track_angle === null || d.track_angle === undefined) ? '--' : d.track_angle;
+    const ftA2 = document.getElementById('ft-angle2');
+    if (ftA2) ftA2.textContent = (d.track_angle2 === null || d.track_angle2 === undefined) ? '--' : d.track_angle2;
 });
