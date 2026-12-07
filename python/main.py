@@ -40,8 +40,9 @@ JPEG_QUALITY = 60          # 网页预览画面的 JPEG 质量
 # 网页端「网络摄像头」地址默认值 = PC 上 tools/stream_sender.py 的推流地址（PC = 192.168.1.2:8554）
 DEFAULT_STREAM_URL = "http://192.168.1.2:8554/stream.mjpg"
 # 非空时不用本机 USB 摄像头，改为接收网络推流（stream_sender.py），上面的 CAMERA_INDEX / FRAME_* 不再生效。
-# 默认 = PC 推流地址；网页 UI「摄像头源」可随时切回 USB。留空 "" = 使用 USB 摄像头。
-STREAM_URL = DEFAULT_STREAM_URL
+# 默认 = USB 摄像头 (2026-12-08 用户定: 机器人脱机, 不插 PC)；网页 UI「摄像头源」可随时切到 PC 推流
+# （默认地址 = DEFAULT_STREAM_URL）。留空 "" = 使用 USB 摄像头。
+STREAM_URL = ""
 # ======================================================================
 
 
