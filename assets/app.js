@@ -685,14 +685,17 @@ socket.on('robot_state', (d) => {
     link.style.color = d.serial ? '#1b7a3d' : '#d32f2f';
     const dist = d.distance, blocked = !!d.blocked;
     const chipD = document.getElementById('chip-dist');
-    chipD.textContent = 'D ' + (dist === null || dist === undefined ? '--' : dist) + (blocked ? ' 被拦' : '') + (d.sen_mode ? '·' + d.sen_mode + 'ch' : '');
-    chipD.classList.toggle('warn', blocked);
-    document.getElementById('chip-thr').textContent = '阈值 ' + d.threshold;
-    document.getElementById('thr-v').textContent = d.threshold;
+    if (chipD) {
+        chipD.textContent = 'D ' + (dist === null || dist === undefined ? '--' : dist) + (blocked ? ' 被拦' : '') + (d.sen_mode ? '·' + d.sen_mode + 'ch' : '');
+        chipD.classList.toggle('warn', blocked);
+    }
+    const chipThr = document.getElementById('chip-thr');
+    if (chipThr) chipThr.textContent = '阈值 ' + d.threshold;
     const armStateTxt = d.arm_state === null || d.arm_state === undefined ? '--' : (['停止', '运行', '故障'][d.arm_state] ?? d.arm_state);
     const armAng = d.arm_ma !== null && d.arm_ma !== undefined ? d.arm_ma + '°' : '--';
     const armRpm = d.arm_rpm !== null && d.arm_rpm !== undefined ? d.arm_rpm : null;
-    document.getElementById('chip-arm').textContent = '小臂 ' + armStateTxt + ' ' + armAng + (armRpm !== null ? ' ' + armRpm + 'rpm' : '');
+    const chipArm = document.getElementById('chip-arm');
+    if (chipArm) chipArm.textContent = '小臂 ' + armStateTxt + ' ' + armAng + (armRpm !== null ? ' ' + armRpm + 'rpm' : '');
     const g4s = document.getElementById('g4-state');
     g4s.textContent = armStateTxt;
     g4s.style.color = d.arm_state === 2 ? '#d32f2f' : (d.arm_state === 1 ? '#1b7a3d' : '');
