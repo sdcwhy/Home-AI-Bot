@@ -60,6 +60,7 @@
                 <div id="robot-mobile">
                     <div class="m-main">
                         <button id="m-estop" class="m-stop m-stop-sm">S 全停</button>
+                        <button id="m-ft" class="m-demo m-demo-sm">人脸追踪</button>
                         <button id="btn-demo" class="m-demo m-demo-sm">各机构动作自检</button>
                     </div>
                     <div class="m-landscape-grid">
@@ -103,6 +104,7 @@
                     <button class="robot-tab" data-rp="g4">小臂</button>
                     <button class="robot-tab" data-rp="sen">超声波</button>
                     <button class="robot-tab" data-rp="rem">提醒阈值</button>
+                    <button class="robot-tab" data-rp="ft">人脸追踪</button>
                 </div>
                 <div class="robot-panels">
                     <div class="robot-panel on" id="rp-chassis">
@@ -184,6 +186,13 @@
                         <div class="robot-adj"><label>喝水间隔</label><button id="dri-m">−</button><input id="dri-v" class="adj-in" value="30"><button id="dri-p">＋</button></div>
                         <div class="robot-adj"><label>离开重置</label><button id="awy-m">−</button><input id="awy-v" class="adj-in" value="1"><button id="awy-p">＋</button></div>
                         <div class="robot-stat">久坐=连续在场超过该值提醒 · 喝水间隔=距上次喝水超过该值提醒 · 离开重置=离开画面该分钟数后重置久坐计时</div>
+                    </div>
+                    <div class="robot-panel" id="rp-ft">
+                        <div class="robot-btns">
+                            <button id="ft-toggle">人脸追踪: 关</button>
+                        </div>
+                        <div class="robot-stat">人脸位置 <b id="ft-x">--</b> (0.5 = 画面中心) · 云台目标 <b id="ft-angle">--</b>°</div>
+                        <div class="robot-stat">开 = 检出人脸时自动转 A1 (摄像机左右) 保持人脸居中 · 30% 最慢速 · 角度限幅 30-150° · 关 = 不发命令 (云台停在原位)</div>
                     </div>
                 </div>
             </div>

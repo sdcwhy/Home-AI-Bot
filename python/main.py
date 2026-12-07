@@ -102,7 +102,7 @@ def start_engine() -> None:
             print(f"[app] 使用推流作为视频源：{STREAM_URL}", flush=True)
         engine = Engine(camera=CAMERA_INDEX, width=FRAME_WIDTH, height=FRAME_HEIGHT,
                         face_max_fps=FACE_MAX_FPS, pose_max_fps=POSE_MAX_FPS,
-                        jpeg_quality=JPEG_QUALITY, emit=emit, **source)
+                        jpeg_quality=JPEG_QUALITY, emit=emit, robot=_robot, **source)
         engine.start()
         _engine = engine
     except Exception as exc:  # noqa: BLE001
@@ -216,6 +216,8 @@ ui.on_message("recalibrate", lambda sid, data=None: run_action(sid, with_engine(
 ui.on_message("robot_cmd", lambda sid, data=None: run_action(sid, lambda: _robot.handle_ui_cmd(data)))
 ui.on_message("camera_config", on_camera_config)
 ui.on_message("config_update", on_config_update)
+ui.on_message("face_track", lambda sid, data=None: _robot.set_face_track(
+    bool((data or {}).get("on", True))))
 
 
 # ---------------- MJPEG 画面 ----------------

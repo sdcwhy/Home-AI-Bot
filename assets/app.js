@@ -465,6 +465,20 @@ function robotSend(cmd) {
     if (!socket.connected) { showToast('未连接，命令未发送'); return; }
     socket.emit('robot_cmd', { cmd });
 }
+// 人脸追踪开关（桌面 ft-toggle + 手机 m-ft 共用状态）
+let ftOn = false;
+function ftSet(on) {
+    ftOn = !!on;
+    const b = document.getElementById('ft-toggle');
+    if (b) { b.textContent = '人脸追踪: ' + (ftOn ? '开' : '关'); b.classList.toggle('go', ftOn); }
+    const mb = document.getElementById('m-ft');
+    if (mb) mb.classList.toggle('go', ftOn);
+}
+function ftToggle() {
+    ftSet(!ftOn);
+    if (!socket.connected) { showToast('未连接，开关未下发'); return; }
+    socket.emit('face_track', { on: ftOn });
+}
 function selectRobotPart(k) {
     document.querySelectorAll('.robot-tab').forEach(t => t.classList.toggle('on', t.dataset.rp === k));
     document.querySelectorAll('.robot-panel').forEach(p => p.classList.toggle('on', p.id === 'rp-' + k));
@@ -515,6 +529,8 @@ tapR(document.getElementById('g4i-go'), () => robotSend(`JI ${G4.i.toFixed(2)}`)
 // 超声波
 tapR(document.getElementById('thr-m'), () => { R.thr = clampR(R.thr - 10, 10, 2000); document.getElementById('thr-v').value = R.thr; robotSend('U ' + R.thr); });
 tapR(document.getElementById('thr-p'), () => { R.thr = clampR(R.thr + 10, 10, 2000); document.getElementById('thr-v').value = R.thr; robotSend('U ' + R.thr); });
+tapR(document.getElementById('ft-toggle'), ftToggle);
+tapR(document.getElementById('m-ft'), ftToggle);
 // 超声波通道模式 (Y 4=中间4列 默认 / Y 8=全8列)
 document.querySelectorAll('input[name="sen-ch"]').forEach(r =>
     r.addEventListener('change', () => robotSend('Y ' + r.value)));
@@ -792,4 +808,9 @@ socket.on('robot_state', (d) => {
     document.getElementById('sen-note').textContent =
         dist === null || dist === undefined ? '未检测到数据 (避障停用)'
         : (blocked ? `拦截中! < 阈值 ${d.threshold}` : `正常 (阈值 ${d.threshold})`);
+    ftSet(d.face_track);   // 人脸追踪开关状态同步
+    const ftX = document.getElementById('ft-x');
+    if (ftX) ftX.textContent = (d.face_x === null || d.face_x === undefined) ? '--' : d.face_x;
+    const ftA = document.getElementById('ft-angle');
+    if (ftA) ftA.textContent = (d.track_angle === null || d.track_angle === undefined) ? '--' : d.track_angle;
 });

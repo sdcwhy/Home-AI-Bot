@@ -22,11 +22,19 @@ from vision import draw_face, draw_pose, make_face_worker, make_pose_worker, ope
 
 EMIT_INTERVAL = 0.4  # 推送状态给网页的最小间隔（秒）
 
+# 人脸追踪（UI 开关，robot.state["face_track"]）：
+TRACK_MIN_INTERVAL = 0.25      # 追踪指令最小间隔（秒）
+TRACK_DEADBAND = 0.04          # 人脸中心偏差死区（归一化 0~1，±0.04 内视为居中）
+TRACK_GAIN = 60.0              # 人脸偏移 → 云台 CH1 角度增益（°，可按实机微调）
+TRACK_SPEED = 30               # 云台速度 %（最低档，安全）
+TRACK_LO, TRACK_HI = 30, 150   # CH1 角度限幅（远离 0/180 限幅）
+
 
 class Engine:
     def __init__(self, *, camera: int, width: int, height: int, face_max_fps: float,
                  pose_max_fps: float, jpeg_quality: int, emit: Callable[[str, dict], None],
-                 open_source: Optional[Callable[[], object]] = None, source_label: str = "摄像头"):
+                 open_source: Optional[Callable[[], object]] = None, source_label: str = "摄像头",
+                 robot=None):
         # open_source：可选的视频源工厂，返回带 read() / get() / release() 的对象；
         # 不传就用 camera 序号打开本机摄像头（见 stream_source.py，用于推流调试）
         self.camera, self.width, self.height = camera, width, height
@@ -53,6 +61,8 @@ class Engine:
         self._last_emotion_payload = None
         self._last_health = None
 
+        self.robot = robot  # robot.RobotLink（人脸追踪用；None = 不追踪）
+        self._last_track_send = 0.0
         self._stop_evt = threading.Event()
         self._thread: Optional[threading.Thread] = None
 
@@ -153,6 +163,38 @@ class Engine:
                 "face_present": self.face_present,
                 "calibrated": self.detector.is_calibrated}
 
+    def _update_tracking(self, face_lms) -> None:
+        """人脸追踪（UI 开关）：检出人脸时自动转云台 CH1 保持人脸居中。
+
+        画面已水平镜像：人脸在画面右侧 = 物理在左侧 → A1 角度减小（左转）。
+        开关 OFF 或没人脸时不发任何命令（云台停在原位，不抢手动控制）。
+        """
+        rob = self.robot
+        if rob is None:
+            return
+        fx = None
+        if face_lms is not None:
+            fx = sum(lm.x for lm in face_lms) / len(face_lms)
+        if fx is not None:
+            prev = rob.state.get("face_x")
+            if prev is None or abs(fx - prev) >= 0.01:
+                rob.state["face_x"] = round(fx, 3)
+        if not rob.state.get("face_track") or fx is None:
+            return
+        now = time.perf_counter()
+        if now - self._last_track_send < TRACK_MIN_INTERVAL:
+            return
+        offset = fx - 0.5
+        if abs(offset) < TRACK_DEADBAND:
+            return  # 已大致居中：不发（防抖）
+        angle = int(round(90 - offset * TRACK_GAIN))
+        angle = max(TRACK_LO, min(TRACK_HI, angle))
+        if angle == rob.state.get("track_angle"):
+            return  # 同一目标：舵机还在走，不重复发
+        self._last_track_send = now
+        rob.state["track_angle"] = angle
+        rob.send(f"A 1 {angle} {TRACK_SPEED}")
+
     def _push_state(self) -> None:
         payload = self._emotion_payload()
         if payload is not None and payload != self._last_emotion_payload:
@@ -207,6 +249,7 @@ class Engine:
                 face_lms = face_res.face_landmarks[0] if face_res and face_res.face_landmarks else None
                 pose_lms = pose_res.pose_landmarks[0] if pose_res and pose_res.pose_landmarks else None
                 self.face_present = face_lms is not None
+                self._update_tracking(face_lms)
 
                 # 只在出了新结果时才分析，避免对同一份结果重复计算
                 if face_n != last_face_n:

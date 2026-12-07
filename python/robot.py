@@ -7,6 +7,8 @@
   订阅 homeai/cmd -> 写串口; 上行 homeai/log (全部行) + homeai/sensor/* (retained)
   + homeassistant 自动发现 (6 sensor + LWT homeai/status) — HAOS 侧零配置
 - Socket.IO: 网页 robot_cmd 下发; 上行 robot_log / robot_state
+- 人脸追踪: 网页 face_track 事件 / MQTT homeai/cmd 'FT 1'/'FT 0' 开 -> engine 自动转
+  云台 CH1 保持人脸居中 (A 1 <角> 30); 上行 homeai/sensor/face_track (retained)
 """
 
 import json
@@ -49,7 +51,8 @@ class RobotLink:
                       "sen_mode": 4, "sen_channels": None,
                       "arm_state": None, "arm_rpm": None, "arm_current": None,
                       "arm_ma": None, "arm_tgt": None, "arm_ref_rpm": None,
-                      "arm_running": None}
+                      "arm_running": None,
+                      "face_track": False, "face_x": None, "track_angle": None}
         self._g474_last_seen = 0.0   # 最近一次收到 G474 状态行的时刻 (看门狗用)
         self._cmd_q = []          # 待发命令 (MQTT/网页来源统一走这里)
         self._cmd_q_lock = threading.Lock()
@@ -196,6 +199,20 @@ class RobotLink:
         self._tell(f"<< {cmd} (排队, 串口未连)")
         return False
 
+    def set_face_track(self, on: bool) -> dict:
+        """人脸追踪开关（WebUI face_track 事件 / MQTT homeai/cmd 'FT 1'/'FT 0'）。
+        ON 时 engine 每检出人脸就把云台 CH1 转到人脸中心 (A 1 <角> 30 最慢速);
+        OFF 时不发送任何云台命令 (云台停在原位)。"""
+        on = bool(on)
+        if self.state["face_track"] == on:
+            return {"ok": True, "face_track": on, "unchanged": True}
+        self.state["face_track"] = on
+        print(f"[robot] 人脸追踪 {'开' if on else '关'}", flush=True)
+        self.emit("robot_state", self.snapshot())
+        if self.mqtt is not None:
+            self.mqtt.publish(f"{BASE}/sensor/face_track", "1" if on else "0", retain=True)
+        return {"ok": True, "face_track": on}
+
     def pub_health_alert(self, health: dict) -> None:
         """健康提醒 -> MQTT homeai/sensor/health_alert (retained):
         0=无 1=久坐 2=喝水 3=情绪 4=姿态。PC 端桥接消费做 TTS 语音朗读。
@@ -293,6 +310,7 @@ class RobotLink:
             ("sensor", "homeai_arm_current", "HomeAI 小臂电流", f"{BASE}/sensor/arm_current", "A"),
             ("sensor", "homeai_arm_angle", "HomeAI 小臂角度", f"{BASE}/sensor/arm_angle", "°"),
             ("sensor", "homeai_health_alert", "HomeAI 健康提醒", f"{BASE}/sensor/health_alert", ""),
+            ("binary_sensor", "homeai_face_track", "HomeAI 人脸追踪", f"{BASE}/sensor/face_track", ""),
         ):
             cfg = {"name": name, "state_topic": topic, "unique_id": uid, "device": DEV}
             if unit:
@@ -308,9 +326,13 @@ class RobotLink:
     def _on_mqtt_msg(self, client, userdata, msg):
         if msg.topic == f"{BASE}/cmd":
             cmd = msg.payload.decode("utf-8", "replace").strip()
-            if cmd:
-                print(f"[robot] HA -> {cmd!r}", flush=True)
-                self.send(cmd)
+            if not cmd:
+                return
+            if cmd.upper() in ("FT 1", "FT 0"):   # 人脸追踪开关 (HA: homeai/cmd 发 FT 1 / FT 0)
+                self.set_face_track(cmd.upper() == "FT 1")
+                return
+            print(f"[robot] HA -> {cmd!r}", flush=True)
+            self.send(cmd)
 
     def handle_ui_cmd(self, data):
         """网页 robot_cmd 事件入口"""
