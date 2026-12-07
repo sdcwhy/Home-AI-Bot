@@ -196,7 +196,7 @@
                         <div class="robot-adj"><label>A2 中心</label><button id="ftc2-m">−</button><input id="ftc2-v" class="adj-in" value="45"><button id="ftc2-p">＋</button></div>
                         <div class="robot-stat">人脸位置 X <b id="ft-x">--</b> / Y <b id="ft-y">--</b> (0.5 = 中心) · 云台目标 A1 <b id="ft-angle">--</b>° / A2 <b id="ft-angle2">--</b>°</div>
                         <div class="robot-stat">A2 中心 = 人脸居中时摄像头平视的角度 (0°=上仰位, 增大=向下): 你正对摄像头时按 ± 调到摄像头平视 · 上下追反了点「上下反向」</div>
-                        <div class="robot-stat">开 = 检出人脸时自动转 A1 (左右) + A2 (上下) 保持人脸居中 · 30% 最慢速 · A1 限幅 30-150° · 关 = 不发命令 (云台停在原位)</div>
+                        <div class="robot-stat">开 = 检出人脸时自动转 A1 (左右) + A2 (上下) 保持人脸居中 · 30% 最慢速 · A1 限幅 45-135° · 平滑+限幅(单次≤12°, 0.4s 间隔) · 关 = 不发命令 (云台停在原位)</div>
                     </div>
                 </div>
             </div>

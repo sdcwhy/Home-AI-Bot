@@ -22,13 +22,15 @@ from vision import draw_face, draw_pose, make_face_worker, make_pose_worker, ope
 
 EMIT_INTERVAL = 0.4  # 推送状态给网页的最小间隔（秒）
 
-# 人脸追踪（UI 开关，robot.state["face_track"]）：CH1 左右 + CH2 上下 双轴：
-TRACK_MIN_INTERVAL = 0.25      # 追踪指令最小间隔（秒）
-TRACK_DEADBAND = 0.04          # 人脸中心偏差死区（归一化 0~1，±0.04 内视为居中）
-TRACK_GAIN = 60.0              # CH1 左右：人脸偏移 → 角度增益（°，90=中心，可按实机微调）
-TRACK_GAIN_V = 60.0            # CH2 上下：人脸偏移 → 偏角增益（°，画面边缘最多 ±30°）
+# 人脸追踪（UI 开关，robot.state["face_track"]）：CH1 左右 + CH2 上下 双轴（保守参数, 2026-12-08）：
+TRACK_MIN_INTERVAL = 0.4       # 追踪指令最小间隔（秒）
+TRACK_DEADBAND = 0.06          # 人脸中心偏差死区（归一化 0~1，±0.06 内视为居中 → 回中心角）
+TRACK_GAIN = 40.0              # CH1 左右：人脸偏移 → 角度增益（°，90=中心，画面边缘 ±20°）
+TRACK_GAIN_V = 40.0            # CH2 上下：人脸偏移 → 偏角增益（°，画面边缘 ±20°）
 TRACK_SPEED = 30               # 云台速度 %（最低档，安全）
-TRACK_LO, TRACK_HI = 30, 150   # CH1 角度限幅（远离 0/180 限幅）
+TRACK_LO, TRACK_HI = 45, 135   # CH1 角度限幅（中心 ±45°，不碰 0/180）
+TRACK_MAX_STEP = 12            # 相邻指令最大角度变化（°，防大幅跳变，舵机 30% 速追得上）
+TRACK_SMOOTH = 0.4             # 人脸位置 EMA 平滑系数（抑制 landmark 抖动）
 # CH2 角度几何（2026-12-08 三轮实机标定）：0°=上仰位（home），角度增大=向下转；
 # 正前方角度由 robot.state["track_center2"] 校准（UI「A2 中心」, 默认 45）
 
@@ -66,6 +68,8 @@ class Engine:
 
         self.robot = robot  # robot.RobotLink（人脸追踪用；None = 不追踪）
         self._last_track_send = 0.0
+        self._face_fx = None  # 人脸位置 EMA 平滑（追踪用，抑制抖动）
+        self._face_fy = None
         self._stop_evt = threading.Event()
         self._thread: Optional[threading.Thread] = None
 
@@ -170,54 +174,75 @@ class Engine:
         """人脸追踪（UI 开关）：检出人脸时自动转云台 CH1/CH2 保持人脸居中。
 
         方向实机标定（2026-12-08 用户多轮验证）：
-        - A1 左右：90°=中心，画面已水平镜像，人脸偏画面右 = 物理在左 → 角度减小（左转）
-        - A2 上下：0°=上仰位（home 位），角度增大=向下转；正前方角度 = track_center2（UI 校准, 默认 45），
-          双向比例跟随，dir2 = UI「上下反向」按钮
+        - A1 左右：90°=中心，dir1 = UI「左右反向」按钮（±1, 默认 -1）
+        - A2 上下：0°=上仰位（home 位），正前方角 = track_center2（UI 校准, 默认 45），dir2 = UI「上下反向」
+        保守参数（2026-12-08 用户反馈"幅度太大"后）：小增益 40 / 大死区 0.06 / 限幅 45-135 /
+        单次最大 12° / EMA 平滑 / 0.4s 间隔 → 防大幅跳变与抖动。
+        每次发指令打 [track] 日志（板子日志可查实际指令）。
         镜像画面里人脸与云台看起来永远反向移动，方向判断以实物摄像头为准。
         开关 OFF 或没人脸时不发任何命令（云台停在原位，不抢手动控制）。
         """
         rob = self.robot
         if rob is None:
             return
-        fx = fy = None
-        if face_lms is not None:
-            n = len(face_lms)
-            fx = sum(lm.x for lm in face_lms) / n
-            fy = sum(lm.y for lm in face_lms) / n
-        if fx is not None:
-            prev = rob.state.get("face_x")
-            if prev is None or abs(fx - prev) >= 0.01:
-                rob.state["face_x"] = round(fx, 3)
-            prev = rob.state.get("face_y")
-            if prev is None or abs(fy - prev) >= 0.01:
-                rob.state["face_y"] = round(fy, 3)
-        if not rob.state.get("face_track") or fx is None:
+        if face_lms is None:
+            self._face_fx = self._face_fy = None   # 人脸丢失：平滑值复位
+            return
+        n = len(face_lms)
+        rx = sum(lm.x for lm in face_lms) / n
+        ry = sum(lm.y for lm in face_lms) / n
+        if self._face_fx is None:
+            self._face_fx, self._face_fy = rx, ry
+        else:  # EMA 平滑：landmark 抖动不再直接变成舵机指令
+            self._face_fx = TRACK_SMOOTH * rx + (1 - TRACK_SMOOTH) * self._face_fx
+            self._face_fy = TRACK_SMOOTH * ry + (1 - TRACK_SMOOTH) * self._face_fy
+        fx, fy = self._face_fx, self._face_fy
+        prev = rob.state.get("face_x")
+        if prev is None or abs(fx - prev) >= 0.01:
+            rob.state["face_x"] = round(fx, 3)
+        prev = rob.state.get("face_y")
+        if prev is None or abs(fy - prev) >= 0.01:
+            rob.state["face_y"] = round(fy, 3)
+        if not rob.state.get("face_track"):
             return
         now = time.perf_counter()
         if now - self._last_track_send < TRACK_MIN_INTERVAL:
             return
-        # A1 左右（90°=中心）：画面已镜像。方向用 track_dir1（±1）标定，
-        # UI「左右反向」按钮切换（robot.state，MQTT retained 持久化），默认 -1
+        # A1 左右（90°=中心）：大致居中 → 回 90；偏移 → 90 + dir1*偏移*GAIN
+        # dir1 = UI「左右反向」按钮（±1, 默认 -1, MQTT retained）
         offset = fx - 0.5
-        if abs(offset) >= TRACK_DEADBAND:
+        if abs(offset) < TRACK_DEADBAND:
+            target = 90
+        else:
             dir1 = 1 if rob.state.get("track_dir1") == 1 else -1
-            angle = int(round(90 + dir1 * offset * TRACK_GAIN))
-            angle = max(TRACK_LO, min(TRACK_HI, angle))
-            if angle != rob.state.get("track_angle"):
-                self._last_track_send = now
-                rob.state["track_angle"] = angle
-                rob.send(f"A 1 {angle} {TRACK_SPEED}")
-        # A2 上下（2026-12-08 三轮实机标定）：0°=上仰位（home, 不挡超声波），角度增大=向下转；
-        # 正前方角度 = track_center2（UI「A2 中心」校准, 默认 45）；
-        # A2 = center + dir2*(fy-0.5)*GAIN，dir2 = UI「上下反向」按钮（±1, 默认 +1）
+            target = int(round(90 + dir1 * offset * TRACK_GAIN))
+            target = max(TRACK_LO, min(TRACK_HI, target))
+        last = rob.state.get("track_angle")
+        if last is None or abs(target - last) >= 2:
+            if last is not None:
+                delta = target - last
+                if abs(delta) > TRACK_MAX_STEP:
+                    target = last + (TRACK_MAX_STEP if delta > 0 else -TRACK_MAX_STEP)
+            self._last_track_send = now
+            rob.state["track_angle"] = target
+            rob.send(f"A 1 {target} {TRACK_SPEED}")
+            print(f"[track] A 1 {target} fx={fx:.2f}", flush=True)
+        # A2 上下（0°=上仰位/home, 正前方角 = track_center2）：大致居中 → 回 center2
+        # dir2 = UI「上下反向」按钮（±1, 默认 +1, MQTT retained）
         center2 = max(0, min(150, int(rob.state.get("track_center2") or 45)))
         dir2 = 1 if rob.state.get("track_dir2") == 1 else -1
         target2 = int(round(center2 + dir2 * (fy - 0.5) * TRACK_GAIN_V))
         target2 = max(0, min(150, target2))
-        if target2 != rob.state.get("track_angle2"):
+        last2 = rob.state.get("track_angle2")
+        if last2 is None or abs(target2 - last2) >= 2:
+            if last2 is not None:
+                delta = target2 - last2
+                if abs(delta) > TRACK_MAX_STEP:
+                    target2 = last2 + (TRACK_MAX_STEP if delta > 0 else -TRACK_MAX_STEP)
             self._last_track_send = now
             rob.state["track_angle2"] = target2
             rob.send(f"A 2 {target2} {TRACK_SPEED}")
+            print(f"[track] A 2 {target2} fy={fy:.2f}", flush=True)
 
     def _push_state(self) -> None:
         payload = self._emotion_payload()
