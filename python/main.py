@@ -219,6 +219,8 @@ ui.on_message("camera_config", on_camera_config)
 ui.on_message("config_update", on_config_update)
 ui.on_message("face_track", lambda sid, data=None: _robot.set_face_track(
     bool((data or {}).get("on", True))))
+ui.on_message("track_dir1", lambda sid, data=None: _robot.set_track_dir1(
+    (data or {}).get("dir", -(_robot.state.get("track_dir1") or -1))))
 
 
 # ---------------- MJPEG 画面 ----------------

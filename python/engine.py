@@ -168,9 +168,10 @@ class Engine:
     def _update_tracking(self, face_lms) -> None:
         """人脸追踪（UI 开关）：检出人脸时自动转云台 CH1/CH2 保持人脸居中。
 
-        方向实机标定（2026-12-08 用户两轮验证）：
-        - A1 左右：90°=中心，画面已水平镜像，人脸偏画面右 → 角度增大
+        方向实机标定（2026-12-08 用户多轮验证）：
+        - A1 左右：90°=中心，画面已水平镜像，人脸偏画面右 = 物理在左 → 角度减小（左转）
         - A2 上下：0°=正前方（home 位），角度增大=向下转；无向上空间（0° 是下限）
+        镜像画面里人脸与云台看起来永远反向移动，方向判断以实物摄像头为准。
         开关 OFF 或没人脸时不发任何命令（云台停在原位，不抢手动控制）。
         """
         rob = self.robot
@@ -193,10 +194,12 @@ class Engine:
         now = time.perf_counter()
         if now - self._last_track_send < TRACK_MIN_INTERVAL:
             return
-        # A1 左右（90°=中心）：画面已镜像，实测人脸偏画面右 → 角度增大（2026-12-08 用户验证）
+        # A1 左右（90°=中心）：画面已镜像。方向用 track_dir1（±1）标定，
+        # UI「左右反向」按钮切换（robot.state，MQTT retained 持久化），默认 -1
         offset = fx - 0.5
         if abs(offset) >= TRACK_DEADBAND:
-            angle = int(round(90 + offset * TRACK_GAIN))
+            dir1 = 1 if rob.state.get("track_dir1") == 1 else -1
+            angle = int(round(90 + dir1 * offset * TRACK_GAIN))
             angle = max(TRACK_LO, min(TRACK_HI, angle))
             if angle != rob.state.get("track_angle"):
                 self._last_track_send = now

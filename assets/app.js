@@ -479,6 +479,19 @@ function ftToggle() {
     if (!socket.connected) { showToast('未连接，开关未下发'); return; }
     socket.emit('face_track', { on: ftOn });
 }
+// CH1 左右方向标定（-1 默认 / +1 反向）：追反了点「左右反向」翻转，重启保留
+let ftDir = -1;
+function ftDirSet(d) {
+    ftDir = (d === 1 ? 1 : -1);
+    const b = document.getElementById('ft-dir');
+    if (b) b.textContent = '左右反向: ' + (ftDir === 1 ? '开' : '关');
+}
+function ftDirToggle() {
+    const nd = -ftDir;
+    ftDirSet(nd);
+    if (!socket.connected) { showToast('未连接，方向未下发'); return; }
+    socket.emit('track_dir1', { dir: nd });
+}
 function selectRobotPart(k) {
     document.querySelectorAll('.robot-tab').forEach(t => t.classList.toggle('on', t.dataset.rp === k));
     document.querySelectorAll('.robot-panel').forEach(p => p.classList.toggle('on', p.id === 'rp-' + k));
@@ -531,6 +544,7 @@ tapR(document.getElementById('thr-m'), () => { R.thr = clampR(R.thr - 10, 10, 20
 tapR(document.getElementById('thr-p'), () => { R.thr = clampR(R.thr + 10, 10, 2000); document.getElementById('thr-v').value = R.thr; robotSend('U ' + R.thr); });
 tapR(document.getElementById('ft-toggle'), ftToggle);
 tapR(document.getElementById('m-ft'), ftToggle);
+tapR(document.getElementById('ft-dir'), ftDirToggle);
 // 超声波通道模式 (Y 4=中间4列 默认 / Y 8=全8列)
 document.querySelectorAll('input[name="sen-ch"]').forEach(r =>
     r.addEventListener('change', () => robotSend('Y ' + r.value)));
@@ -809,6 +823,7 @@ socket.on('robot_state', (d) => {
         dist === null || dist === undefined ? '未检测到数据 (避障停用)'
         : (blocked ? `拦截中! < 阈值 ${d.threshold}` : `正常 (阈值 ${d.threshold})`);
     ftSet(d.face_track);   // 人脸追踪开关状态同步
+    ftDirSet(d.track_dir1);
     const ftX = document.getElementById('ft-x');
     if (ftX) ftX.textContent = (d.face_x === null || d.face_x === undefined) ? '--' : d.face_x;
     const ftY = document.getElementById('ft-y');

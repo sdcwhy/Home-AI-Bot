@@ -53,7 +53,7 @@ class RobotLink:
                       "arm_ma": None, "arm_tgt": None, "arm_ref_rpm": None,
                       "arm_running": None,
                       "face_track": False, "face_x": None, "face_y": None,
-                      "track_angle": None, "track_angle2": None}
+                      "track_angle": None, "track_angle2": None, "track_dir1": -1}
         self._g474_last_seen = 0.0   # 最近一次收到 G474 状态行的时刻 (看门狗用)
         self._cmd_q = []          # 待发命令 (MQTT/网页来源统一走这里)
         self._cmd_q_lock = threading.Lock()
@@ -214,6 +214,22 @@ class RobotLink:
             self.mqtt.publish(f"{BASE}/sensor/face_track", "1" if on else "0", retain=True)
         return {"ok": True, "face_track": on}
 
+    def set_track_dir1(self, dir1: int) -> dict:
+        """CH1 追踪方向标定 ±1（UI「左右反向」按钮；retained homeai/sensor/track_dir1，重启恢复）。"""
+        try:
+            d = int(dir1)
+        except (TypeError, ValueError):
+            d = -1
+        d = d if d in (1, -1) else -1
+        if self.state["track_dir1"] == d:
+            return {"ok": True, "track_dir1": d, "unchanged": True}
+        self.state["track_dir1"] = d
+        print(f"[robot] CH1 追踪方向 = {d}", flush=True)
+        self.emit("robot_state", self.snapshot())
+        if self.mqtt is not None:
+            self.mqtt.publish(f"{BASE}/sensor/track_dir1", str(d), retain=True)
+        return {"ok": True, "track_dir1": d}
+
     def pub_health_alert(self, health: dict) -> None:
         """健康提醒 -> MQTT homeai/sensor/health_alert (retained):
         0=无 1=久坐 2=喝水 3=情绪 4=姿态。PC 端桥接消费做 TTS 语音朗读。
@@ -301,6 +317,7 @@ class RobotLink:
         self.mqtt_ok = True
         print(f"[robot] MQTT 已连接 {MQTT_BROKER}:{MQTT_PORT}", flush=True)
         client.subscribe(f"{BASE}/cmd")
+        client.subscribe(f"{BASE}/sensor/track_dir1")   # 回读 retained 方向标定
         client.publish(f"{BASE}/status", "1", retain=True)
         for kind, uid, name, topic, unit in (
             ("sensor", "homeai_distance", "HomeAI 最小距离", f"{BASE}/sensor/distance", "mm"),
@@ -325,6 +342,11 @@ class RobotLink:
                            json.dumps(cfg, ensure_ascii=False), retain=True)
 
     def _on_mqtt_msg(self, client, userdata, msg):
+        if msg.topic == f"{BASE}/sensor/track_dir1":   # 重启时 retained 值回读同步
+            v = msg.payload.decode("utf-8", "replace").strip()
+            if v in ("1", "-1"):
+                self.state["track_dir1"] = int(v)
+            return
         if msg.topic == f"{BASE}/cmd":
             cmd = msg.payload.decode("utf-8", "replace").strip()
             if not cmd:
