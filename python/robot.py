@@ -53,7 +53,8 @@ class RobotLink:
                       "arm_ma": None, "arm_tgt": None, "arm_ref_rpm": None,
                       "arm_running": None,
                       "face_track": False, "face_x": None, "face_y": None,
-                      "track_angle": None, "track_angle2": None, "track_dir1": -1}
+                      "track_angle": None, "track_angle2": None, "track_dir1": -1,
+                      "track_center2": 45, "track_dir2": 1}
         self._g474_last_seen = 0.0   # 最近一次收到 G474 状态行的时刻 (看门狗用)
         self._cmd_q = []          # 待发命令 (MQTT/网页来源统一走这里)
         self._cmd_q_lock = threading.Lock()
@@ -214,6 +215,39 @@ class RobotLink:
             self.mqtt.publish(f"{BASE}/sensor/face_track", "1" if on else "0", retain=True)
         return {"ok": True, "face_track": on}
 
+    def set_track_center2(self, value: int) -> dict:
+        """CH2 正前方角度校准（UI「A2 中心」±5；retained homeai/sensor/track_center2，重启恢复）。
+        人脸居中时云台转到该角度；调到人正对时摄像头平视即对。"""
+        try:
+            v = int(value)
+        except (TypeError, ValueError):
+            v = 45
+        v = max(0, min(150, v))
+        if self.state["track_center2"] == v:
+            return {"ok": True, "track_center2": v, "unchanged": True}
+        self.state["track_center2"] = v
+        print(f"[robot] A2 中心角 = {v}", flush=True)
+        self.emit("robot_state", self.snapshot())
+        if self.mqtt is not None:
+            self.mqtt.publish(f"{BASE}/sensor/track_center2", str(v), retain=True)
+        return {"ok": True, "track_center2": v}
+
+    def set_track_dir2(self, dir2: int) -> dict:
+        """CH2 追踪方向 ±1（UI「上下反向」按钮；retained homeai/sensor/track_dir2，重启恢复）。"""
+        try:
+            d = int(dir2)
+        except (TypeError, ValueError):
+            d = 1
+        d = d if d in (1, -1) else 1
+        if self.state["track_dir2"] == d:
+            return {"ok": True, "track_dir2": d, "unchanged": True}
+        self.state["track_dir2"] = d
+        print(f"[robot] CH2 追踪方向 = {d}", flush=True)
+        self.emit("robot_state", self.snapshot())
+        if self.mqtt is not None:
+            self.mqtt.publish(f"{BASE}/sensor/track_dir2", str(d), retain=True)
+        return {"ok": True, "track_dir2": d}
+
     def set_track_dir1(self, dir1: int) -> dict:
         """CH1 追踪方向标定 ±1（UI「左右反向」按钮；retained homeai/sensor/track_dir1，重启恢复）。"""
         try:
@@ -317,7 +351,9 @@ class RobotLink:
         self.mqtt_ok = True
         print(f"[robot] MQTT 已连接 {MQTT_BROKER}:{MQTT_PORT}", flush=True)
         client.subscribe(f"{BASE}/cmd")
-        client.subscribe(f"{BASE}/sensor/track_dir1")   # 回读 retained 方向标定
+        client.subscribe(f"{BASE}/sensor/track_dir1")   # 回读 retained 方向/中心角标定
+        client.subscribe(f"{BASE}/sensor/track_dir2")
+        client.subscribe(f"{BASE}/sensor/track_center2")
         client.publish(f"{BASE}/status", "1", retain=True)
         for kind, uid, name, topic, unit in (
             ("sensor", "homeai_distance", "HomeAI 最小距离", f"{BASE}/sensor/distance", "mm"),
@@ -346,6 +382,20 @@ class RobotLink:
             v = msg.payload.decode("utf-8", "replace").strip()
             if v in ("1", "-1"):
                 self.state["track_dir1"] = int(v)
+            return
+        if msg.topic == f"{BASE}/sensor/track_dir2":
+            v = msg.payload.decode("utf-8", "replace").strip()
+            if v in ("1", "-1"):
+                self.state["track_dir2"] = int(v)
+            return
+        if msg.topic == f"{BASE}/sensor/track_center2":
+            v = msg.payload.decode("utf-8", "replace").strip()
+            try:
+                iv = int(v)
+            except ValueError:
+                return
+            if 0 <= iv <= 150:
+                self.state["track_center2"] = iv
             return
         if msg.topic == f"{BASE}/cmd":
             cmd = msg.payload.decode("utf-8", "replace").strip()

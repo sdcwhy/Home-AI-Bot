@@ -26,10 +26,11 @@ EMIT_INTERVAL = 0.4  # 推送状态给网页的最小间隔（秒）
 TRACK_MIN_INTERVAL = 0.25      # 追踪指令最小间隔（秒）
 TRACK_DEADBAND = 0.04          # 人脸中心偏差死区（归一化 0~1，±0.04 内视为居中）
 TRACK_GAIN = 60.0              # CH1 左右：人脸偏移 → 角度增益（°，90=中心，可按实机微调）
-TRACK_GAIN_V = 60.0            # CH2 上下：人脸偏下偏移 → 俯角增益（°，0°=正前方）
+TRACK_GAIN_V = 60.0            # CH2 上下：人脸偏移 → 偏角增益（°，画面边缘最多 ±30°）
 TRACK_SPEED = 30               # 云台速度 %（最低档，安全）
 TRACK_LO, TRACK_HI = 30, 150   # CH1 角度限幅（远离 0/180 限幅）
-TRACK_LO_V, TRACK_HI_V = 0, 90 # CH2 角度限幅（0°=正前方/home 位，只能向下转，无向上空间）
+# CH2 角度几何（2026-12-08 三轮实机标定）：0°=上仰位（home），角度增大=向下转；
+# 正前方角度由 robot.state["track_center2"] 校准（UI「A2 中心」, 默认 45）
 
 
 class Engine:
@@ -170,7 +171,8 @@ class Engine:
 
         方向实机标定（2026-12-08 用户多轮验证）：
         - A1 左右：90°=中心，画面已水平镜像，人脸偏画面右 = 物理在左 → 角度减小（左转）
-        - A2 上下：0°=正前方（home 位），角度增大=向下转；无向上空间（0° 是下限）
+        - A2 上下：0°=上仰位（home 位），角度增大=向下转；正前方角度 = track_center2（UI 校准, 默认 45），
+          双向比例跟随，dir2 = UI「上下反向」按钮
         镜像画面里人脸与云台看起来永远反向移动，方向判断以实物摄像头为准。
         开关 OFF 或没人脸时不发任何命令（云台停在原位，不抢手动控制）。
         """
@@ -205,11 +207,13 @@ class Engine:
                 self._last_track_send = now
                 rob.state["track_angle"] = angle
                 rob.send(f"A 1 {angle} {TRACK_SPEED}")
-        # A2 上下（0°=正前方/home 位，角度增大=向下转，无向上空间，2026-12-08 实机标定）：
-        # 人脸偏画面下方 → 按比例俯视跟随；居中/偏上方 → 回到 0° 正前方（仰头做不到，只能转正）
-        offset_y = fy - 0.5
-        target2 = 0 if abs(offset_y) < TRACK_DEADBAND else int(round(max(0.0, offset_y) * TRACK_GAIN_V))
-        target2 = min(TRACK_HI_V, target2)
+        # A2 上下（2026-12-08 三轮实机标定）：0°=上仰位（home, 不挡超声波），角度增大=向下转；
+        # 正前方角度 = track_center2（UI「A2 中心」校准, 默认 45）；
+        # A2 = center + dir2*(fy-0.5)*GAIN，dir2 = UI「上下反向」按钮（±1, 默认 +1）
+        center2 = max(0, min(150, int(rob.state.get("track_center2") or 45)))
+        dir2 = 1 if rob.state.get("track_dir2") == 1 else -1
+        target2 = int(round(center2 + dir2 * (fy - 0.5) * TRACK_GAIN_V))
+        target2 = max(0, min(150, target2))
         if target2 != rob.state.get("track_angle2"):
             self._last_track_send = now
             rob.state["track_angle2"] = target2

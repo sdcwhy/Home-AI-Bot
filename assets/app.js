@@ -492,6 +492,26 @@ function ftDirToggle() {
     if (!socket.connected) { showToast('未连接，方向未下发'); return; }
     socket.emit('track_dir1', { dir: nd });
 }
+// CH2 上下方向 ±1（默认 +1）+ A2 中心角（默认 45，±5 调）
+let ftDir2 = 1;
+function ftDir2Set(d) {
+    ftDir2 = (d === -1 ? -1 : 1);
+    const b = document.getElementById('ft-dir2');
+    if (b) b.textContent = '上下反向: ' + (ftDir2 === -1 ? '开' : '关');
+}
+function ftDir2Toggle() {
+    const nd = -ftDir2;
+    ftDir2Set(nd);
+    if (!socket.connected) { showToast('未连接，方向未下发'); return; }
+    socket.emit('track_dir2', { dir: nd });
+}
+let ftc2 = 45;
+function ftc2Set(v) {
+    ftc2 = Math.max(0, Math.min(150, v | 0));
+    document.getElementById('ftc2-v').value = ftc2;
+    if (!socket.connected) { showToast('未连接，A2中心未下发'); return; }
+    socket.emit('track_center2', { value: ftc2 });
+}
 function selectRobotPart(k) {
     document.querySelectorAll('.robot-tab').forEach(t => t.classList.toggle('on', t.dataset.rp === k));
     document.querySelectorAll('.robot-panel').forEach(p => p.classList.toggle('on', p.id === 'rp-' + k));
@@ -545,6 +565,9 @@ tapR(document.getElementById('thr-p'), () => { R.thr = clampR(R.thr + 10, 10, 20
 tapR(document.getElementById('ft-toggle'), ftToggle);
 tapR(document.getElementById('m-ft'), ftToggle);
 tapR(document.getElementById('ft-dir'), ftDirToggle);
+tapR(document.getElementById('ft-dir2'), ftDir2Toggle);
+tapR(document.getElementById('ftc2-m'), () => ftc2Set(ftc2 - 5));
+tapR(document.getElementById('ftc2-p'), () => ftc2Set(ftc2 + 5));
 // 超声波通道模式 (Y 4=中间4列 默认 / Y 8=全8列)
 document.querySelectorAll('input[name="sen-ch"]').forEach(r =>
     r.addEventListener('change', () => robotSend('Y ' + r.value)));
@@ -824,6 +847,11 @@ socket.on('robot_state', (d) => {
         : (blocked ? `拦截中! < 阈值 ${d.threshold}` : `正常 (阈值 ${d.threshold})`);
     ftSet(d.face_track);   // 人脸追踪开关状态同步
     ftDirSet(d.track_dir1);
+    ftDir2Set(d.track_dir2);
+    if (d.track_center2 !== undefined && d.track_center2 !== null) {
+        ftc2 = d.track_center2;
+        document.getElementById('ftc2-v').value = ftc2;
+    }
     const ftX = document.getElementById('ft-x');
     if (ftX) ftX.textContent = (d.face_x === null || d.face_x === undefined) ? '--' : d.face_x;
     const ftY = document.getElementById('ft-y');
