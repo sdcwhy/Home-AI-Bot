@@ -492,11 +492,26 @@ holdR(document.getElementById('a2-d'), () => { R.a2 = clampR(R.a2 + R.a2st, 0, 1
 holdR(document.getElementById('arm-u'), () => { R.arm = clampR(R.arm - R.armst, -90, 90); document.getElementById('arm-v').textContent = R.arm; robotSend(`R 3 -${R.armst} ${R.spd}`); });
 holdR(document.getElementById('arm-d'), () => { R.arm = clampR(R.arm + R.armst, -90, 90); document.getElementById('arm-v').textContent = R.arm; robotSend(`R 3 ${R.armst} ${R.spd}`); });
 tapR(document.getElementById('arm-s'), () => { robotSend('S 3'); R.arm = 0; document.getElementById('arm-v').textContent = 0; });
-// 小臂
-tapR(document.getElementById('g4-start'), () => robotSend('JS ' + R.g4rpm));
-tapR(document.getElementById('g4-stop'), () => robotSend('JP'));
+// 小臂 G474（实测协议：O 开环 / S 速环 / T 位环 / I 流环 / OFF 停 / CLR 清故障；J = 主固件透传前缀）
+const G4 = { o: 10, s: 100, t: 90, i: 0.01 };
+const clampG4 = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const g4Adj = (idBase, k, delta, lo, hi, isFloat) => {
+    const val = document.getElementById(idBase + '-v');
+    const show = () => { val.textContent = isFloat ? G4[k].toFixed(2) : G4[k]; };
+    tapR(document.getElementById(idBase + '-m'), () => { G4[k] = clampG4(G4[k] - delta, lo, hi); show(); });
+    tapR(document.getElementById(idBase + '-p'), () => { G4[k] = clampG4(G4[k] + delta, lo, hi); show(); });
+};
+g4Adj('g4o', 'o', 10, 0, 1000, false);   // 开环 rpm
+g4Adj('g4s', 's', 10, 0, 1000, false);   // 速度闭环 rpm
+g4Adj('g4t', 't', 15, 0, 180, false);    // 位置闭环 °（T 0 = 回零）
+g4Adj('g4i', 'i', 0.01, 0.001, 1.0, true);  // 电流闭环 A（0.01 = 10mA）
+tapR(document.getElementById('g4o-go'), () => robotSend(`JO 1 ${G4.o}`));
+tapR(document.getElementById('g4-stop'), () => robotSend('JOFF'));
+tapR(document.getElementById('g4s-go'), () => robotSend(`JS ${G4.s}`));
 tapR(document.getElementById('g4-clr'), () => robotSend('JCLR'));
+tapR(document.getElementById('g4t-go'), () => robotSend(`JT ${G4.t}`));
 tapR(document.getElementById('g4-q'), () => robotSend('J'));
+tapR(document.getElementById('g4i-go'), () => robotSend(`JI ${G4.i.toFixed(2)}`));
 // 超声波
 tapR(document.getElementById('thr-m'), () => { R.thr = clampR(R.thr - 10, 10, 2000); document.getElementById('thr-v').textContent = R.thr; robotSend('U ' + R.thr); });
 tapR(document.getElementById('thr-p'), () => { R.thr = clampR(R.thr + 10, 10, 2000); document.getElementById('thr-v').textContent = R.thr; robotSend('U ' + R.thr); });
@@ -511,7 +526,6 @@ adj('a1-step-m', 'a1st', -5, 5, 60); adj('a1-step-p', 'a1st', 5, 5, 60);
 adj('a2-step-m', 'a2st', -5, 5, 60); adj('a2-step-p', 'a2st', 5, 5, 60);
 adj('spd-m', 'spd', -5, 10, 100); adj('spd-p', 'spd', 5, 10, 100);
 adj('arm-step-m', 'armst', -1, 1, 30); adj('arm-step-p', 'armst', 1, 1, 30);
-adj('g4-rpm-m', 'g4rpm', -50, 0, 1000); adj('g4-rpm-p', 'g4rpm', 50, 0, 1000);
 // 急停
 tapR(document.getElementById('btn-estop'), () => robotSend('S'));
 // 摇杆（底盘四向，松手 = 固件 500ms 自动停）—— 电脑版大 / 手机版小 双实例
@@ -561,7 +575,7 @@ tapR(document.getElementById('m-a1-r'), () => { R.a1 = clampR(R.a1 + R.a1st, 0, 
 tapR(document.getElementById('m-a2-u'), () => { R.a2 = clampR(R.a2 - R.a2st, 0, 180); document.getElementById('a2-v').textContent = R.a2; robotSend(`A 2 ${R.a2} ${R.spd}`); });
 tapR(document.getElementById('m-a2-d'), () => { R.a2 = clampR(R.a2 + R.a2st, 0, 180); document.getElementById('a2-v').textContent = R.a2; robotSend(`A 2 ${R.a2} ${R.spd}`); });
 tapR(document.getElementById('m-arm'), () => { robotSend('R 3 3 ' + R.spd); setTimeout(() => robotSend('R 3 -3 ' + R.spd), 950); });
-tapR(document.getElementById('m-g4'), () => { robotSend('JS ' + Math.min(R.g4rpm, 300)); setTimeout(() => robotSend('JP'), 1500); setTimeout(() => robotSend('J'), 1900); });
+tapR(document.getElementById('m-g4'), () => { robotSend('JO 1 10'); setTimeout(() => robotSend('JOFF'), 2000); setTimeout(() => robotSend('J'), 2500); });
 // 全动作：各机构按顺序各动作一遍
 const sleepR = ms => new Promise(r => setTimeout(r, ms));
 let demoBusy = false;
@@ -578,7 +592,7 @@ async function demoRun() {
         ['A 1 95 ' + R.spd, 800], ['A 1 90 ' + R.spd, 800],
         ['A 2 95 ' + R.spd, 800], ['A 2 90 ' + R.spd, 800],
         ['R 3 3 ' + R.spd, 950], ['R 3 -3 ' + R.spd, 950],
-        ['JS ' + Math.min(R.g4rpm, 300), 1600], ['JP', 500], ['J', 500],
+        ['JO 1 10', 1800], ['JOFF', 500], ['J', 500],
         ['S', 350],
     ];
     for (const [cmd, wait] of seq) { robotSend(cmd); await sleepR(wait); }

@@ -140,12 +140,23 @@
                         <div class="robot-stat">累计 <b id="arm-v">0</b>° · R3 通道</div>
                     </div>
                     <div class="robot-panel" id="rp-g4">
-                        <h3 class="panel-title">小臂 G474（J 透传）</h3>
+                        <h3 class="panel-title">小臂 G474（J 透传：JO 开环 / JS 速环 / JT 位环 / JI 流环 / JOFF 停 / JCLR 清故障）</h3>
+                        <div class="robot-adj"><label>开环 rpm</label><button id="g4o-m">−</button><span id="g4o-v">10</span><button id="g4o-p">＋</button></div>
                         <div class="robot-btns">
-                            <button id="g4-start">启动 (JS)</button><button id="g4-stop">停止 (JP)</button>
-                            <button id="g4-clr">清故障 (JCLR)</button><button id="g4-q">查状态 (J)</button>
+                            <button id="g4o-go">开环启动 (O)</button><button id="g4-stop">停止 (OFF)</button>
                         </div>
-                        <div class="robot-adj"><label>rpm</label><button id="g4-rpm-m">−</button><span id="g4-rpm-v">300</span><button id="g4-rpm-p">＋</button></div>
+                        <div class="robot-adj"><label>速环 rpm</label><button id="g4s-m">−</button><span id="g4s-v">100</span><button id="g4s-p">＋</button></div>
+                        <div class="robot-btns">
+                            <button id="g4s-go">速度闭环 (S)</button><button id="g4-clr">清故障 (CLR)</button>
+                        </div>
+                        <div class="robot-adj"><label>位环 °</label><button id="g4t-m">−</button><span id="g4t-v">90</span><button id="g4t-p">＋</button></div>
+                        <div class="robot-btns">
+                            <button id="g4t-go">位置闭环 (T)</button><button id="g4-q">查状态 (J)</button>
+                        </div>
+                        <div class="robot-adj"><label>流环 A</label><button id="g4i-m">−</button><span id="g4i-v">0.01</span><button id="g4i-p">＋</button></div>
+                        <div class="robot-btns">
+                            <button id="g4i-go">电流闭环 (I)</button>
+                        </div>
                         <div class="robot-stat">state <b id="g4-state">--</b> · 转速 <b id="g4-rpm">--</b> rpm · <b id="g4-amp">--</b> A</div>
                     </div>
                     <div class="robot-panel" id="rp-sen">
