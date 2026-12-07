@@ -273,6 +273,7 @@ class RobotLink:
             ("sensor", "homeai_arm_state", "HomeAI 小臂 state", f"{BASE}/sensor/arm_state", ""),
             ("sensor", "homeai_arm_rpm", "HomeAI 小臂转速", f"{BASE}/sensor/arm_rpm", "rpm"),
             ("sensor", "homeai_arm_current", "HomeAI 小臂电流", f"{BASE}/sensor/arm_current", "A"),
+            ("sensor", "homeai_arm_angle", "HomeAI 小臂角度", f"{BASE}/sensor/arm_angle", "°"),
         ):
             cfg = {"name": name, "state_topic": topic, "unique_id": uid, "device": DEV}
             if unit:
