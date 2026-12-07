@@ -53,7 +53,7 @@ class RobotLink:
                       "arm_ma": None, "arm_tgt": None, "arm_ref_rpm": None,
                       "arm_running": None,
                       "face_track": False, "face_x": None, "face_y": None,
-                      "track_angle": None, "track_angle2": None, "track_dir1": -1,
+                      "track_angle": None, "track_angle2": None, "track_dir1": 1,
                       "track_center2": 45, "track_dir2": 1}
         self._g474_last_seen = 0.0   # 最近一次收到 G474 状态行的时刻 (看门狗用)
         self._cmd_q = []          # 待发命令 (MQTT/网页来源统一走这里)
@@ -249,7 +249,7 @@ class RobotLink:
         return {"ok": True, "track_dir2": d}
 
     def set_track_dir1(self, dir1: int) -> dict:
-        """CH1 追踪方向标定 ±1（UI「左右反向」按钮；retained homeai/sensor/track_dir1，重启恢复）。"""
+        """CH1 追踪方向标定 ±1（UI「左右反向」按钮；retained homeai/sensor/track_dir1，重启恢复）。默认 +1（2026-12-08 标定）。"""
         try:
             d = int(dir1)
         except (TypeError, ValueError):

@@ -209,7 +209,7 @@ class Engine:
         if now - self._last_track_send < TRACK_MIN_INTERVAL:
             return
         # A1 左右（90°=中心）：大致居中 → 回 90；偏移 → 90 + dir1*偏移*GAIN
-        # dir1 = UI「左右反向」按钮（±1, 默认 -1, MQTT retained）
+        # dir1 = UI「左右反向」按钮（±1, 默认 +1 = 2026-12-08 实机标定值, MQTT retained）
         offset = fx - 0.5
         if abs(offset) < TRACK_DEADBAND:
             target = 90

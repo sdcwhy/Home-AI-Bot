@@ -479,8 +479,8 @@ function ftToggle() {
     if (!socket.connected) { showToast('未连接，开关未下发'); return; }
     socket.emit('face_track', { on: ftOn });
 }
-// CH1 左右方向标定（-1 默认 / +1 反向）：追反了点「左右反向」翻转，重启保留
-let ftDir = -1;
+// CH1 左右方向标定（默认 +1 = 2026-12-08 实机标定值）：追反了点「左右反向」翻转，重启保留
+let ftDir = 1;
 function ftDirSet(d) {
     ftDir = (d === 1 ? 1 : -1);
     const b = document.getElementById('ft-dir');
