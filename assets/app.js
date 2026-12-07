@@ -61,7 +61,7 @@ function initVideoStream() {
     routeVideo(video);
 }
 
-// 视频路由：电脑版用大窗口 #video，手机版用详情里的小窗口 #video-m，同时只有一个 MJPEG 连接
+// 视频路由：电脑版用大窗口 #video，手机版用机器人区的小窗口 #video-m（常显），同时只有一个 MJPEG 连接
 function routeVideo() {
     const v = document.getElementById('video');
     const vm = document.getElementById('video-m');
@@ -71,9 +71,7 @@ function routeVideo() {
         vm.removeAttribute('src');
     } else {
         v.removeAttribute('src');
-        const open = document.getElementById('details-section').classList.contains('open');
-        if (open) vm.src = '/video_feed';
-        else vm.removeAttribute('src');
+        if (!vm.getAttribute('src')) vm.src = '/video_feed';
     }
 }
 
@@ -534,6 +532,10 @@ bindJoy('joy-pad', 'joy-knob', 'joy-stop');
 bindJoy('m-joy-pad', 'm-joy-knob', 'm-joy-stop');
 // 手机版快捷按钮（点按 = 一次动作）
 tapR(document.getElementById('m-estop'), () => robotSend('S'));
+tapR(document.getElementById('m-f'), () => robotSend('F ' + R.ms));
+tapR(document.getElementById('m-b'), () => robotSend('B ' + R.ms));
+tapR(document.getElementById('m-n'), () => robotSend('N ' + R.ms));
+tapR(document.getElementById('m-e'), () => robotSend('E ' + R.ms));
 tapR(document.getElementById('m-a1-l'), () => { R.a1 = clampR(R.a1 - R.a1st, 0, 180); document.getElementById('a1-v').textContent = R.a1; robotSend(`A 1 ${R.a1} ${R.spd}`); });
 tapR(document.getElementById('m-a1-r'), () => { R.a1 = clampR(R.a1 + R.a1st, 0, 180); document.getElementById('a1-v').textContent = R.a1; robotSend(`A 1 ${R.a1} ${R.spd}`); });
 tapR(document.getElementById('m-a2-u'), () => { R.a2 = clampR(R.a2 - R.a2st, 0, 180); document.getElementById('a2-v').textContent = R.a2; robotSend(`A 2 ${R.a2} ${R.spd}`); });

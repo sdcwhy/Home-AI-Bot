@@ -10,22 +10,25 @@
 .robot-card h3 { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
 .robot-link { font-size: 12px; font-weight: 400; color: #8a979c; }
 .robot-chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
-.chip { background: #fff; border: 1px solid #d4dfe0; border-radius: 8px; padding: 4px 10px; font-size: 13px; }
+.chip { background: #fff; border: 1px solid #d4dfe0; border-radius: 8px; padding: 4px 10px; font-size: 13px; color: #2C353A; }
 .chip.warn { border-color: #FF6B6B; color: #d32f2f; font-weight: 600; }
 .chip-stop { background: #FF6B6B; border-color: #d32f2f; color: #fff; font-weight: 700; cursor: pointer; }
 .robot-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
-.robot-tab { padding: 6px 10px; border-radius: 8px; border: 1.5px solid #d4dfe0; background: #fff; font-size: 13px; cursor: pointer; }
+.robot-tab { padding: 6px 10px; border-radius: 8px; border: 1.5px solid #d4dfe0; background: #fff; color: #2C353A; font-size: 13px; cursor: pointer; }
+.robot-tab:hover { background: #eef2f4; }
 .robot-tab.on { background: #e6f7ec; border-color: #00C853; color: #1b7a3d; font-weight: 700; }
 .robot-panel { display: none; flex-direction: column; gap: 8px; }
 .robot-panel.on { display: flex; }
 .robot-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.robot-btns button { padding: 10px 0; border-radius: 8px; border: 1px solid #d4dfe0; background: #fff; font-size: 14px; cursor: pointer; }
-.robot-btns button:active { background: #e6f7ec; }
+.robot-btns button { padding: 10px 0; border-radius: 8px; border: 1px solid #d4dfe0; background: #fff; color: #2C353A; font-size: 14px; cursor: pointer; }
+.robot-btns button:hover { background: #e6f7ec; }
+.robot-btns button:active { background: #d0ece0; }
 .robot-btns.robot-big button { padding: 16px 0; font-size: 17px; }
 .robot-btns button.warn { background: #fff3e0; border-color: #f0a04b; }
 .robot-adj { display: flex; align-items: center; gap: 6px; }
 .robot-adj label { font-size: 12px; color: #8a979c; width: 56px; }
-.robot-adj button { width: 36px; height: 30px; border-radius: 6px; border: 1px solid #d4dfe0; background: #fff; cursor: pointer; }
+.robot-adj button { width: 36px; height: 30px; border-radius: 6px; border: 1px solid #d4dfe0; background: #fff; color: #2C353A; cursor: pointer; }
+.robot-adj button:hover { background: #e6f7ec; }
 .robot-adj span { min-width: 48px; text-align: center; font-size: 14px; background: #f3f7f7; border-radius: 6px; padding: 3px 0; }
 .robot-stat { font-size: 12px; color: #8a979c; }
 .robot-stat b { color: #2C353A; font-size: 14px; }
@@ -487,7 +490,7 @@ body.view-mobile .container {
 }
 body.view-mobile .header { padding: 8px 14px; }
 body.view-mobile h1 { font-size: 17px; }
-body.view-mobile .video-panel { display: none; }
+body.view-mobile .container > .video-panel { display: none; }
 body.view-mobile .robot-tabs, body.view-mobile .robot-panels { display: none; }
 body.view-mobile #robot-mobile { display: block; }
 body.view-mobile .chip-stop { display: none; }
@@ -505,15 +508,30 @@ body.view-mobile #details-section.open { grid-template-columns: 1fr; }
 .m-demo { background: #0f9d9d; color: #fff; }
 .m-demo:disabled { background: #9db8b8; }
 .m-stop { background: #d32f2f; color: #fff; }
-.m-joyrow { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
+/* 手机版横竖屏布局：横屏 = [底盘 | 摄像头 | 其他机构]，竖屏 = 摄像头置顶 */
+.m-landscape-grid { display: flex; gap: 10px; align-items: stretch; margin-top: 4px; }
+.m-left { flex: 1; display: flex; flex-direction: column; gap: 8px; align-items: center; min-width: 0; }
+.m-cam { flex: 1.3; min-width: 0; min-height: 120px; max-height: 260px; }
+.m-right { flex: 1; display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+.m-dir { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; }
+.m-dir button {
+    padding: 10px 0; border: 1px solid #cfd8dc; border-radius: 8px;
+    background: #f3f7f7; font-size: 14px; cursor: pointer; color: #2C353A;
+}
+.m-dir button:active { background: #d8ecec; }
 .m-joy { width: 110px; height: 110px; }
 .m-joy .joy-stop { font-size: 11px; }
 .m-quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; flex: 1; }
 .m-quick button {
     padding: 10px 4px; border: 1px solid #cfd8dc; border-radius: 8px;
-    background: #f3f7f7; font-size: 13px; cursor: pointer;
+    background: #f3f7f7; font-size: 13px; cursor: pointer; color: #2C353A;
 }
 .m-quick button:active { background: #d8ecec; }
+@media (orientation: portrait) {
+    body.view-mobile .m-landscape-grid { flex-direction: column; }
+    body.view-mobile .m-cam { order: -1; max-height: 180px; }
+    body.view-mobile .m-left { align-items: stretch; }
+}
 
 /* ---- 电脑版：左列小摄像头，右列机器人独立区域 + 详情 ---- */
 body.view-pc .container {

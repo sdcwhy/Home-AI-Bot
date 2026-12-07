@@ -61,15 +61,27 @@
                         <button id="btn-demo" class="m-demo">🎬 全动作</button>
                         <button id="m-estop" class="m-stop">S 全停</button>
                     </div>
-                    <div class="m-joyrow">
-                        <div class="joy-pad m-joy" id="m-joy-pad">
-                            <div class="joy-knob" id="m-joy-knob"></div>
-                            <button class="joy-stop" id="m-joy-stop">停</button>
+                    <div class="m-landscape-grid">
+                        <div class="m-left">
+                            <div class="joy-pad m-joy" id="m-joy-pad">
+                                <div class="joy-knob" id="m-joy-knob"></div>
+                                <button class="joy-stop" id="m-joy-stop">停</button>
+                            </div>
+                            <div class="m-dir">
+                                <button id="m-f">F 前</button><button id="m-b">B 后</button>
+                                <button id="m-n">N 左</button><button id="m-e">E 右</button>
+                            </div>
                         </div>
-                        <div class="m-quick">
-                            <button id="m-a1-l">A1◀</button><button id="m-a1-r">A1▶</button>
-                            <button id="m-a2-u">A2▲</button><button id="m-a2-d">A2▼</button>
-                            <button id="m-arm">大臂</button><button id="m-g4">小臂</button>
+                        <div class="m-cam video-panel video-small" id="video-panel-m">
+                            <div id="video-placeholder-m" class="video-placeholder"><span>无视频信号</span></div>
+                            <img id="video-m" src="" alt="监控画面">
+                        </div>
+                        <div class="m-right">
+                            <div class="m-quick">
+                                <button id="m-a1-l">A1◀</button><button id="m-a1-r">A1▶</button>
+                                <button id="m-a2-u">A2▲</button><button id="m-a2-d">A2▼</button>
+                                <button id="m-arm">大臂</button><button id="m-g4">小臂</button>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -144,13 +156,6 @@
 
             <button id="btn-details" class="details-toggle" title="展开 / 收起监控详情">📋 显示详情</button>
             <div id="details-section">
-            <div class="video-panel video-small" id="video-panel-m">
-                <div id="video-placeholder-m" class="video-placeholder">
-                    <span>无视频信号</span>
-                </div>
-                <img id="video-m" src="" alt="监控画面">
-            </div>
-
             <div class="card" id="cam-card">
                 <h3>摄像头源</h3>
                 <div class="cam-src-row">
