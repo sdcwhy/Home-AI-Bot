@@ -25,9 +25,11 @@ EMIT_INTERVAL = 0.4  # 推送状态给网页的最小间隔（秒）
 # 人脸追踪（UI 开关，robot.state["face_track"]）：CH1 左右 + CH2 上下 双轴：
 TRACK_MIN_INTERVAL = 0.25      # 追踪指令最小间隔（秒）
 TRACK_DEADBAND = 0.04          # 人脸中心偏差死区（归一化 0~1，±0.04 内视为居中）
-TRACK_GAIN = 60.0              # 人脸偏移 → 云台角度增益（°，CH1/CH2 同值，可按实机微调）
+TRACK_GAIN = 60.0              # CH1 左右：人脸偏移 → 角度增益（°，90=中心，可按实机微调）
+TRACK_GAIN_V = 60.0            # CH2 上下：人脸偏下偏移 → 俯角增益（°，0°=正前方）
 TRACK_SPEED = 30               # 云台速度 %（最低档，安全）
-TRACK_LO, TRACK_HI = 30, 150   # CH1/CH2 角度限幅（远离 0/180 限幅）
+TRACK_LO, TRACK_HI = 30, 150   # CH1 角度限幅（远离 0/180 限幅）
+TRACK_LO_V, TRACK_HI_V = 0, 90 # CH2 角度限幅（0°=正前方/home 位，只能向下转，无向上空间）
 
 
 class Engine:
@@ -166,8 +168,9 @@ class Engine:
     def _update_tracking(self, face_lms) -> None:
         """人脸追踪（UI 开关）：检出人脸时自动转云台 CH1/CH2 保持人脸居中。
 
-        方向实机标定（2026-12-08 用户反馈修正）：画面已水平镜像，
-        人脸偏画面右 → A1 角度增大；人脸偏画面上方 → A2 角度减小。
+        方向实机标定（2026-12-08 用户两轮验证）：
+        - A1 左右：90°=中心，画面已水平镜像，人脸偏画面右 → 角度增大
+        - A2 上下：0°=正前方（home 位），角度增大=向下转；无向上空间（0° 是下限）
         开关 OFF 或没人脸时不发任何命令（云台停在原位，不抢手动控制）。
         """
         rob = self.robot
@@ -190,17 +193,24 @@ class Engine:
         now = time.perf_counter()
         if now - self._last_track_send < TRACK_MIN_INTERVAL:
             return
-        for ch, f, key in ((1, fx, "track_angle"), (2, fy, "track_angle2")):
-            offset = f - 0.5
-            if abs(offset) < TRACK_DEADBAND:
-                continue  # 该轴已大致居中：不发（防抖）
+        # A1 左右（90°=中心）：画面已镜像，实测人脸偏画面右 → 角度增大（2026-12-08 用户验证）
+        offset = fx - 0.5
+        if abs(offset) >= TRACK_DEADBAND:
             angle = int(round(90 + offset * TRACK_GAIN))
             angle = max(TRACK_LO, min(TRACK_HI, angle))
-            if angle == rob.state.get(key):
-                continue  # 同一目标：舵机还在走，不重复发
+            if angle != rob.state.get("track_angle"):
+                self._last_track_send = now
+                rob.state["track_angle"] = angle
+                rob.send(f"A 1 {angle} {TRACK_SPEED}")
+        # A2 上下（0°=正前方/home 位，角度增大=向下转，无向上空间，2026-12-08 实机标定）：
+        # 人脸偏画面下方 → 按比例俯视跟随；居中/偏上方 → 回到 0° 正前方（仰头做不到，只能转正）
+        offset_y = fy - 0.5
+        target2 = 0 if abs(offset_y) < TRACK_DEADBAND else int(round(max(0.0, offset_y) * TRACK_GAIN_V))
+        target2 = min(TRACK_HI_V, target2)
+        if target2 != rob.state.get("track_angle2"):
             self._last_track_send = now
-            rob.state[key] = angle
-            rob.send(f"A {ch} {angle} {TRACK_SPEED}")
+            rob.state["track_angle2"] = target2
+            rob.send(f"A 2 {target2} {TRACK_SPEED}")
 
     def _push_state(self) -> None:
         payload = self._emotion_payload()
