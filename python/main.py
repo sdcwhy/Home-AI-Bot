@@ -59,6 +59,12 @@ _status = {"text": "正在加载 MediaPipe / OpenCV（首次可能较慢）…",
 
 def emit(event: str, data: dict) -> None:
     ui.send_message(event, data)
+    if event == "health_update":
+        # 健康提醒同步上 MQTT (homeai/sensor/health_alert) -> PC 桥接 TTS 朗读
+        try:
+            _robot.pub_health_alert(data)
+        except Exception:
+            pass
 
 
 # ---------------- 机器人链路（电机大脑串口 + HAOS/MQTT）----------------

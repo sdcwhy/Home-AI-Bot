@@ -196,6 +196,24 @@ class RobotLink:
         self._tell(f"<< {cmd} (排队, 串口未连)")
         return False
 
+    def pub_health_alert(self, health: dict) -> None:
+        """健康提醒 -> MQTT homeai/sensor/health_alert (retained):
+        0=无 1=久坐 2=喝水 3=情绪 4=姿态。PC 端桥接消费做 TTS 语音朗读。
+        提醒消失时回 0 (PC 端只做上升沿触发, 不会重复读)。"""
+        if self.mqtt is None:
+            return
+        pw = (health or {}).get("primary_warning")
+        code = "0"
+        if pw == "sedentary":
+            code = "1"
+        elif pw == "drink":
+            code = "2"
+        elif pw == "emotion":
+            code = "3"
+        elif isinstance(pw, str) and pw.startswith("posture"):
+            code = "4"
+        self.mqtt.publish(f"{BASE}/sensor/health_alert", code, retain=True)
+
     def _tell(self, line):
         self.emit("robot_log", {"line": line})
         if self.mqtt is not None:
@@ -274,6 +292,7 @@ class RobotLink:
             ("sensor", "homeai_arm_rpm", "HomeAI 小臂转速", f"{BASE}/sensor/arm_rpm", "rpm"),
             ("sensor", "homeai_arm_current", "HomeAI 小臂电流", f"{BASE}/sensor/arm_current", "A"),
             ("sensor", "homeai_arm_angle", "HomeAI 小臂角度", f"{BASE}/sensor/arm_angle", "°"),
+            ("sensor", "homeai_health_alert", "HomeAI 健康提醒", f"{BASE}/sensor/health_alert", ""),
         ):
             cfg = {"name": name, "state_topic": topic, "unique_id": uid, "device": DEV}
             if unit:
