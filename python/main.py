@@ -37,12 +37,11 @@ FRAME_HEIGHT = 480
 FACE_MAX_FPS = 0           # 人脸推理上限（次/秒），0 = 不限
 POSE_MAX_FPS = 0           # 姿态推理上限（次/秒），0 = 不限
 JPEG_QUALITY = 60          # 网页预览画面的 JPEG 质量
-# 调试用：非空时不用本机摄像头，改为接收网络推流（例如笔记本摄像头），上面的 CAMERA_INDEX / FRAME_* 不再生效。
-# 在笔记本上运行 tools/stream_sender.py，再把它打印的地址填到这里，如 "http://192.168.1.10:8554/stream.mjpg"。
-# 留空 = 使用 USB 摄像头。这个功能由 stream_source.py 实现，后期可连同本配置一起删除。
-STREAM_URL = ""
 # 网页端「网络摄像头」地址默认值 = PC 上 tools/stream_sender.py 的推流地址（PC = 192.168.1.2:8554）
 DEFAULT_STREAM_URL = "http://192.168.1.2:8554/stream.mjpg"
+# 非空时不用本机 USB 摄像头，改为接收网络推流（stream_sender.py），上面的 CAMERA_INDEX / FRAME_* 不再生效。
+# 默认 = PC 推流地址；网页 UI「摄像头源」可随时切回 USB。留空 "" = 使用 USB 摄像头。
+STREAM_URL = DEFAULT_STREAM_URL
 # ======================================================================
 
 

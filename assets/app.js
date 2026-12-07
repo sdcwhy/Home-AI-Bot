@@ -310,6 +310,11 @@ function renderPostureMetrics(metrics) {
 // 统一提醒条：只显示后端判定的最高优先级提醒；关闭后同一提醒不再弹出
 function showBanner(h) {
     const banner = document.getElementById('emotion-warning-banner');
+    if (!remindEnabled) {
+        banner.style.display = 'none';
+        pipWarning = null;
+        return;
+    }
     const key = h.primary_warning;
     if (!key) {
         dismissedWarning = null;
@@ -357,6 +362,21 @@ function showToast(text) {
 // 小窗里看不到主页面的提醒条和 toast，所以把它们的文字同步到这里，叠加画在小窗画面底部
 let pipWarning = null;   // 当前显示中的提醒条文字（久坐 / 喝水 / 姿态 / 情绪），没有提醒时为 null
 let pipToast = null;     // 临时提示（识别到喝水、起身等），{ text, until }
+
+// 提醒开关（默认开，保存在浏览器）
+let remindEnabled = localStorage.getItem('remindEnabled') !== '0';
+function setRemindEnabled(on) {
+    remindEnabled = on;
+    const cb = document.getElementById('toggle-remind');
+    if (cb) cb.checked = on;
+    localStorage.setItem('remindEnabled', on ? '1' : '0');
+    if (!on) {
+        document.getElementById('emotion-warning-banner').style.display = 'none';
+        pipWarning = null;
+    }
+}
+document.getElementById('toggle-remind').addEventListener('change', e => setRemindEnabled(e.target.checked));
+setRemindEnabled(remindEnabled);
 
 function drawPipOverlay(ctx, w, h) {
     const lines = [];
@@ -600,6 +620,7 @@ function syncCamRows() {
     camUsbRow.style.display = stream ? 'none' : '';
 }
 document.querySelectorAll('input[name="cam-src"]').forEach(r => r.addEventListener('change', syncCamRows));
+syncCamRows();
 document.getElementById('cam-apply').addEventListener('click', () => {
     const stream = document.querySelector('input[name="cam-src"]:checked').value === 'stream';
     const cfg = stream
