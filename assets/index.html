@@ -66,23 +66,25 @@
                         <div class="m-left">
                             <div class="joy-pad m-joy" id="m-joy-pad">
                                 <div class="joy-knob" id="m-joy-knob"></div>
-                                <button class="joy-stop" id="m-joy-stop">停</button>
                             </div>
-                            <div class="m-dir">
-                                <button id="m-f">F 前</button><button id="m-b">B 后</button>
-                                <button id="m-n">N 左</button><button id="m-e">E 右</button>
-                            </div>
+                            <div class="joy-level m-jl"><button class="jl-btn" data-jl="slow">慢</button><button class="jl-btn on" data-jl="mid">中</button><button class="jl-btn" data-jl="fast">快</button></div>
                         </div>
                         <div class="m-cam video-panel video-small" id="video-panel-m">
                             <div id="video-placeholder-m" class="video-placeholder"><span>无视频信号</span></div>
                             <img id="video-m" src="" alt="监控画面">
                         </div>
                         <div class="m-right">
-                            <div class="m-quick">
-                                <button id="m-a1-l">A1◀</button><button id="m-a1-r">A1▶</button>
-                                <button id="m-a2-u">A2▲</button><button id="m-a2-d">A2▼</button>
-                                <button id="m-arm">大臂</button><button id="m-g4">小臂</button>
+                            <div class="m-dev" id="m-dev">
+                                <div class="m-dev-thumb"></div>
+                                <button class="m-dev-btn on" data-dev="a">云台</button>
+                                <button class="m-dev-btn" data-dev="arm">大臂</button>
+                                <button class="m-dev-btn" data-dev="g4">小臂</button>
                             </div>
+                            <div class="m-dir4">
+                                <button id="m4-u">▲</button><button id="m4-d">▼</button>
+                                <button id="m4-l">◀</button><button id="m4-r">▶</button>
+                            </div>
+                            <div class="m-dir4-hint" id="m4-hint"></div>
                         </div>
                     </div>
                 </div>
@@ -100,9 +102,9 @@
                         <div class="robot-joy">
                             <div class="joy-pad" id="joy-pad">
                                 <div class="joy-knob" id="joy-knob"></div>
-                                <button class="joy-stop" id="joy-stop">停</button>
                             </div>
-                            <div class="joy-hint">摇杆 = 前后左右 · 松手自动停 · 中间红钮 = S 全停</div>
+                            <div class="joy-level"><span>速度</span><button class="jl-btn" data-jl="slow">慢</button><button class="jl-btn on" data-jl="mid">中</button><button class="jl-btn" data-jl="fast">快</button></div>
+                            <div class="joy-hint">推动幅度 = 速度（档位内）· 松手自动停</div>
                         </div>
                         <div class="robot-btns">
                             <button data-cmd="F">F 前进</button><button data-cmd="B">B 后退</button>

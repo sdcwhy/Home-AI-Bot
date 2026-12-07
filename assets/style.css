@@ -498,6 +498,7 @@ body.view-mobile .header { padding: 8px 14px; }
 body.view-mobile h1 { font-size: 17px; }
 body.view-mobile .container > .video-panel { display: none; }
 body.view-mobile .robot-tabs, body.view-mobile .robot-panels { display: none; }
+body.view-mobile .demo-btn { display: none; }   /* 手机版自检按钮只保留 m-main 一个 */
 body.view-mobile #robot-mobile { display: block; }
 body.view-mobile .chip-stop { display: none; }
 body.view-mobile .emotion-panel { gap: 8px; }
@@ -527,6 +528,31 @@ body.view-mobile #details-section.open { grid-template-columns: 1fr; }
 .m-dir button:active { background: #d8ecec; }
 .m-joy { width: 110px; height: 110px; }
 .m-joy .joy-stop { font-size: 11px; }
+/* 摇杆速度档位 慢/中/快 */
+.joy-level { display: flex; gap: 6px; margin-top: 8px; align-items: center; }
+.joy-level span { font-size: 12px; color: #8a979c; }
+.jl-btn {
+    border: 1px solid #d4dfe0; background: #fff; color: #2C353A; border-radius: 6px;
+    padding: 5px 14px; font-size: 13px; cursor: pointer;
+}
+.jl-btn.on { background: #008184; color: #fff; border-color: #008184; }
+.joy-level.m-jl { justify-content: center; }
+.joy-level.m-jl .jl-btn { flex: 1; padding: 5px 0; }
+/* 手机版右侧: 设备滑块 + 四向键 */
+.m-dev { position: relative; display: grid; grid-template-columns: 1fr 1fr 1fr; background: #f3f7f7; border-radius: 8px; padding: 3px; margin-bottom: 8px; }
+.m-dev-thumb {
+    position: absolute; top: 3px; left: 3px; width: calc((100% - 6px) / 3); height: calc(100% - 6px);
+    background: #008184; border-radius: 6px; transition: transform 0.15s;
+}
+.m-dev-btn { border: none; background: transparent; padding: 7px 0; font-size: 12px; color: #2C353A; cursor: pointer; position: relative; z-index: 1; }
+.m-dev-btn.on { color: #fff; }
+.m-dir4 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.m-dir4 button {
+    height: 46px; font-size: 16px; border: 1px solid #d4dfe0; background: #fff;
+    color: #2C353A; border-radius: 8px; cursor: pointer;
+}
+.m-dir4 button:active { background: #d8ecec; }
+.m-dir4-hint { font-size: 11px; color: #8a979c; margin-top: 6px; text-align: center; min-height: 14px; }
 .m-quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; flex: 1; }
 .m-quick button {
     padding: 10px 4px; border: 1px solid #cfd8dc; border-radius: 8px;

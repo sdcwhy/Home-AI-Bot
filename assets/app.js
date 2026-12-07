@@ -555,12 +555,23 @@ bindValueInput('g4t-v', () => G4.t, v => G4.t = v, 0, 180, () => robotSend(`JT $
 bindValueInput('g4i-v', () => G4.i, v => G4.i = v, 0.001, 1.0, () => robotSend(`JI ${G4.i.toFixed(2)}`), 2);
 // 急停
 tapR(document.getElementById('btn-estop'), () => robotSend('S'));
-// 摇杆（底盘四向，松手 = 固件 500ms 自动停）—— 电脑版大 / 手机版小 双实例
-function bindJoy(padId, knobId, stopId) {
+// 底盘摇杆: 推动幅度 = 速度（当前档位内）, 松手 = 停（固件 500ms 自动停）—— PC 大 / 手机小 双实例
+const JOY_MS = { slow: 500, mid: 1000, fast: 2000 };
+let joyLevel = 'mid';
+function bindJoy(padId, knobId) {
     const pad = document.getElementById(padId);
     const knob = document.getElementById(knobId);
     const j = { x: 0, y: 0 };
-    let dragging = false;
+    let dragging = false, lastSend = 0, lastCmd = '';
+    function send() {
+        const mag = Math.min(1, Math.hypot(j.x, j.y));
+        if (mag < 0.25) return;
+        const cmd = Math.abs(j.x) > Math.abs(j.y) ? (j.x > 0 ? 'E' : 'N') : (j.y < 0 ? 'F' : 'B');
+        const ms = Math.round(50 + (mag - 0.25) / 0.75 * (JOY_MS[joyLevel] - 50));
+        const s = cmd + ' ' + ms;
+        const now = Date.now();
+        if (s !== lastCmd || now - lastSend > 180) { robotSend(s); lastSend = now; lastCmd = s; }
+    }
     function move(e) {
         const r = pad.getBoundingClientRect();
         let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
@@ -569,40 +580,67 @@ function bindJoy(padId, knobId, stopId) {
         if (d > m) { dx = dx / d * m; dy = dy / d * m; }
         knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
         j.x = dx / m; j.y = dy / m;
+        send();
     }
     pad.addEventListener('pointerdown', e => {
-        if (e.target.id === stopId) return;
-        dragging = true; pad.setPointerCapture(e.pointerId); move(e);
+        dragging = true; pad.setPointerCapture(e.pointerId); lastCmd = ''; move(e);
     });
     pad.addEventListener('pointermove', e => { if (dragging) move(e); });
     ['pointerup', 'pointercancel'].forEach(ev => pad.addEventListener(ev, () => {
         dragging = false; knob.style.transform = 'translate(-50%, -50%)'; j.x = 0; j.y = 0;
     }));
-    tapR(document.getElementById(stopId), () => robotSend('S'));
-    setInterval(() => {
-        const dz = 0.25;
-        let c = null;
-        if (j.y < -dz) c = 'F ' + R.ms;
-        else if (j.y > dz) c = 'B ' + R.ms;
-        else if (j.x > dz) c = 'E ' + R.ms;
-        else if (j.x < -dz) c = 'N ' + R.ms;
-        if (c) robotSend(c);
-    }, 350);
+    setInterval(send, 250);   // 按住保持: 固件 500ms 自动停, 需持续补发
 }
-bindJoy('joy-pad', 'joy-knob', 'joy-stop');
-bindJoy('m-joy-pad', 'm-joy-knob', 'm-joy-stop');
-// 手机版快捷按钮（点按 = 一次动作）
+bindJoy('joy-pad', 'joy-knob');
+bindJoy('m-joy-pad', 'm-joy-knob');
+// 速度档位 慢/中/快 (PC + 手机 共用, 摇杆推动幅度在档位内映射速度)
+document.querySelectorAll('.jl-btn').forEach(b => b.addEventListener('click', () => {
+    joyLevel = b.dataset.jl;
+    document.querySelectorAll('.jl-btn').forEach(x => x.classList.toggle('on', x.dataset.jl === joyLevel));
+}));
+// 手机版右侧: 设备滑块 (云台/大臂/小臂) + 四向键, 每次最小步幅: 云台±5° 大臂±1° 小臂±10°
+const mDev = { cur: 'a', g4ma: null };
+function g4Step(deg) {
+    const ma = (mDev.g4ma !== null && mDev.g4ma !== undefined) ? mDev.g4ma : G4.t;
+    let tgt = ((ma + deg) % 360 + 360) % 360;
+    G4.t = Math.round(tgt);
+    document.getElementById('g4t-v').value = G4.t;
+    robotSend('JT ' + G4.t);
+}
+const m4info = {
+    a: { l: true, r: true, hint: '云台: ◀▶ A1 左右 ±5° · ▲▼ A2 上下 ±5°',
+        fn: {
+            l: () => { R.a1 = clampR(R.a1 - 5, 0, 180); document.getElementById('a1-v').value = R.a1; robotSend(`A 1 ${R.a1} ${R.spd}`); },
+            r: () => { R.a1 = clampR(R.a1 + 5, 0, 180); document.getElementById('a1-v').value = R.a1; robotSend(`A 1 ${R.a1} ${R.spd}`); },
+            u: () => { R.a2 = clampR(R.a2 - 5, 0, 180); document.getElementById('a2-v').value = R.a2; robotSend(`A 2 ${R.a2} ${R.spd}`); },
+            d: () => { R.a2 = clampR(R.a2 + 5, 0, 180); document.getElementById('a2-v').value = R.a2; robotSend(`A 2 ${R.a2} ${R.spd}`); },
+        } },
+    arm: { l: false, r: false, hint: '大臂: ▲▼ 每次 ±1°',
+        fn: {
+            u: () => { R.arm = clampR(R.arm + 1, -90, 90); document.getElementById('arm-v').textContent = R.arm; robotSend('R 3 1 ' + R.spd); },
+            d: () => { R.arm = clampR(R.arm - 1, -90, 90); document.getElementById('arm-v').textContent = R.arm; robotSend('R 3 -1 ' + R.spd); },
+        } },
+    g4: { l: false, r: false, hint: '小臂: ▲▼ 位环 当前角 ±10°',
+        fn: { u: () => g4Step(10), d: () => g4Step(-10) } },
+};
+function m4Show() {
+    const d = m4info[mDev.cur];
+    document.getElementById('m4-l').style.display = d.l ? '' : 'none';
+    document.getElementById('m4-r').style.display = d.r ? '' : 'none';
+    document.getElementById('m4-hint').textContent = d.hint;
+    const i = ['a', 'arm', 'g4'].indexOf(mDev.cur);
+    document.querySelector('#m-dev .m-dev-thumb').style.transform = `translateX(${i * 100}%)`;
+}
+document.querySelectorAll('#m-dev .m-dev-btn').forEach(b => b.addEventListener('click', () => {
+    mDev.cur = b.dataset.dev;
+    document.querySelectorAll('#m-dev .m-dev-btn').forEach(x => x.classList.toggle('on', x.dataset.dev === mDev.cur));
+    m4Show();
+}));
+[['m4-l', 'l'], ['m4-u', 'u'], ['m4-d', 'd'], ['m4-r', 'r']].forEach(([id, k]) =>
+    tapR(document.getElementById(id), () => { const d = m4info[mDev.cur]; if (d.fn[k]) d.fn[k](); }));
+m4Show();
+// 手机版急停
 tapR(document.getElementById('m-estop'), () => robotSend('S'));
-tapR(document.getElementById('m-f'), () => robotSend('F ' + R.ms));
-tapR(document.getElementById('m-b'), () => robotSend('B ' + R.ms));
-tapR(document.getElementById('m-n'), () => robotSend('N ' + R.ms));
-tapR(document.getElementById('m-e'), () => robotSend('E ' + R.ms));
-tapR(document.getElementById('m-a1-l'), () => { R.a1 = clampR(R.a1 - R.a1st, 0, 180); document.getElementById('a1-v').textContent = R.a1; robotSend(`A 1 ${R.a1} ${R.spd}`); });
-tapR(document.getElementById('m-a1-r'), () => { R.a1 = clampR(R.a1 + R.a1st, 0, 180); document.getElementById('a1-v').textContent = R.a1; robotSend(`A 1 ${R.a1} ${R.spd}`); });
-tapR(document.getElementById('m-a2-u'), () => { R.a2 = clampR(R.a2 - R.a2st, 0, 180); document.getElementById('a2-v').textContent = R.a2; robotSend(`A 2 ${R.a2} ${R.spd}`); });
-tapR(document.getElementById('m-a2-d'), () => { R.a2 = clampR(R.a2 + R.a2st, 0, 180); document.getElementById('a2-v').textContent = R.a2; robotSend(`A 2 ${R.a2} ${R.spd}`); });
-tapR(document.getElementById('m-arm'), () => { robotSend('R 3 3 ' + R.spd); setTimeout(() => robotSend('R 3 -3 ' + R.spd), 950); });
-tapR(document.getElementById('m-g4'), () => { robotSend('JO 1 10'); setTimeout(() => robotSend('JOFF'), 2000); setTimeout(() => robotSend('J'), 2500); });
 // 全动作：各机构按顺序各动作一遍
 const sleepR = ms => new Promise(r => setTimeout(r, ms));
 let demoBusy = false;
@@ -703,6 +741,7 @@ socket.on('robot_state', (d) => {
     document.getElementById('g4-tgt').textContent = d.arm_tgt === null || d.arm_tgt === undefined ? '--' : d.arm_tgt;
     document.getElementById('g4-rpm').textContent = d.arm_rpm === null || d.arm_rpm === undefined ? '--' : d.arm_rpm;
     document.getElementById('g4-amp').textContent = d.arm_current === null || d.arm_current === undefined ? '--' : d.arm_current;
+    if (d.arm_ma !== null && d.arm_ma !== undefined) mDev.g4ma = d.arm_ma;   // 小臂实际角 → 手机端 ±10° 基准
     // 超声波各通道 (4ch = c2-c5, 8ch = c0-c7)
     const chs = d.sen_channels;
     if (Array.isArray(chs) && chs.length) {
