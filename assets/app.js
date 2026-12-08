@@ -559,6 +559,28 @@ tapR(document.getElementById('g4-clr'), () => robotSend('JCLR'));
 tapR(document.getElementById('g4t-go'), () => robotSend(`JT ${G4.t}`));
 tapR(document.getElementById('g4-q'), () => robotSend('J'));
 tapR(document.getElementById('g4i-go'), () => robotSend(`JI ${G4.i.toFixed(2)}`));
+// G474 原始命令（自动补 J 透传前缀, 回车/点按发送）+ 串口日志显示
+const g4jIn = document.getElementById('g4j-v');
+const g4log = document.getElementById('g4-log');
+function g4jSend() {
+    let v = g4jIn.value.trim();
+    if (!v) return;
+    if (!/^J/i.test(v)) v = 'J' + v;   // 固件 J 前缀 = 原样透传给 G474 串口
+    g4log.textContent += '> ' + v + '\n';
+    robotSend(v);
+    g4jIn.value = '';
+    g4log.scrollTop = g4log.scrollHeight;
+}
+tapR(document.getElementById('g4j-go'), g4jSend);
+g4jIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); g4jSend(); } });
+tapR(document.getElementById('g4log-clear'), () => { g4log.textContent = ''; });
+// robot.py 每行串口输出都 emit robot_log（含 G474 应答 / state= 状态行）
+socket.on('robot_log', d => {
+    g4log.textContent += (d.line || '') + '\n';
+    const lines = g4log.textContent.split('\n');
+    if (lines.length > 80) g4log.textContent = lines.slice(-60).join('\n');
+    g4log.scrollTop = g4log.scrollHeight;
+});
 // 超声波
 tapR(document.getElementById('thr-m'), () => { R.thr = clampR(R.thr - 10, 10, 2000); document.getElementById('thr-v').value = R.thr; robotSend('U ' + R.thr); });
 tapR(document.getElementById('thr-p'), () => { R.thr = clampR(R.thr + 10, 10, 2000); document.getElementById('thr-v').value = R.thr; robotSend('U ' + R.thr); });

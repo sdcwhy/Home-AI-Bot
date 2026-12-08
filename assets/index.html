@@ -167,6 +167,9 @@
                             <button id="g4i-go">电流闭环 (I)</button>
                         </div>
                         <div class="robot-stat">状态 <b id="g4-state">--</b> · 角度 <b id="g4-ang">--</b>°（目标 <b id="g4-tgt">--</b>°）· 转速 <b id="g4-rpm">--</b> rpm · 电流 <b id="g4-amp">--</b> mA</div>
+                        <div class="robot-adj" style="align-items:center"><label>原始</label><input id="g4j-v" class="adj-in" style="width:58%" placeholder="G474 命令: S 300 / T 90 / I 1.5 / O / OFF / CLR / ST (自动加 J 前缀, 回车发送)"><button id="g4j-go">发</button></div>
+                        <div class="robot-stat"><button id="g4log-clear" style="font-size:11px">清空日志</button> · 串口日志（含 G474 应答 / state= 行）</div>
+                        <pre id="g4-log" style="max-height:130px;overflow-y:auto;font-size:10px;line-height:1.4;margin:4px 0;padding:4px;background:#101418;color:#9fd69f;border-radius:4px;white-space:pre-wrap;word-break:break-all"></pre>
                     </div>
                     <div class="robot-panel" id="rp-sen">
                         <h3 class="panel-title">超声波 SEN0628（避障阈值）</h3>
