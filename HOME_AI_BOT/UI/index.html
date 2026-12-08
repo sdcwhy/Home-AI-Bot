@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HOME_AI_BOT 控制台</title>
+<style>
+:root{
+  --bg:#0f1216; --panel:#181d24; --line:#2a323d; --txt:#e8edf4; --dim:#8794a5;
+  --blue:#3b82f6; --green:#22c55e; --red:#ef4444; --yellow:#eab308; --amber:#f59e0b;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--txt);font:14px/1.5 "Microsoft YaHei",sans-serif;padding:14px}
+header{display:flex;align-items:center;gap:14px;margin-bottom:12px;flex-wrap:wrap}
+header h1{font-size:18px;letter-spacing:1px}
+.hint{color:var(--dim);font-size:12px}
+.dot{width:10px;height:10px;border-radius:50%;background:#4b5563;display:inline-block;vertical-align:middle}
+.dot.on{background:var(--green)} .dot.block{background:var(--red)} .dot.nodata{background:var(--yellow)}
+button{background:#232b36;color:var(--txt);border:1px solid var(--line);border-radius:8px;
+  padding:8px 10px;font-size:14px;cursor:pointer;user-select:none}
+button:hover{background:#2c3644}
+button:active{transform:scale(.97)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.btn-go{background:#1d4ed8;border-color:#2563eb}
+.btn-go:hover{background:#2563eb}
+.btn-stop{background:#7f1d1d;border-color:#b91c1c;font-size:18px;font-weight:700;padding:14px 0}
+.btn-stop:hover{background:#991b1b}
+.wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
+.card h2{font-size:12px;color:var(--dim);letter-spacing:3px;margin-bottom:10px}
+.b2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.b2 button{padding:12px 0;font-size:16px}
+.adj{display:flex;align-items:center;gap:6px;margin-top:8px}
+.adj label{color:var(--dim);width:56px;font-size:12px}
+.adj .val{min-width:70px;text-align:center;font-variant-numeric:tabular-nums;background:#0f1319;
+  border:1px solid var(--line);border-radius:6px;padding:4px 0}
+.adj button{width:36px;height:30px;padding:0}
+.dist{font-size:42px;text-align:center;font-variant-numeric:tabular-nums;padding:6px 0}
+.dist small{font-size:14px;color:var(--dim)}
+.dist.warn{color:var(--red)}
+.sensor-line{display:flex;justify-content:space-between;font-size:13px;color:var(--dim);margin-top:4px}
+.logbox{background:#0a0d11;border:1px solid var(--line);border-radius:8px;height:230px;overflow-y:auto;
+  font:12px/1.7 Consolas,monospace;padding:8px;white-space:pre-wrap;word-break:break-all}
+.logbox .tx{color:var(--blue)} .logbox .rx{color:#9fb0c3} .logbox .warn{color:var(--yellow)}
+.full{grid-column:1/-1}
+.chk{display:flex;align-items:center;gap:6px;color:var(--dim);font-size:12px;margin-left:auto}
+</style>
+</head>
+<body>
+<header>
+  <h1>HOME_AI_BOT 控制台</h1>
+  <span class="dot" id="dotLink"></span><span id="linkTxt" class="hint">未连接</span>
+  <span class="dot" id="dotSen"></span><span id="senTxt" class="hint">超声波: --</span>
+  <button id="btnConn">连接</button>
+  <label class="chk"><input type="checkbox" id="chkPollLog"> 日志显示轮询数据</label>
+</header>
+
+<div class="wrap">
+  <!-- 底盘 -->
+  <div class="card">
+    <h2>底盘 (电机)</h2>
+    <div class="b2">
+      <button class="btn-go" id="bFwd">前进 F</button>
+      <button class="btn-go" id="bBack">后退 B</button>
+      <button class="btn-go" id="bLft">左转 N</button>
+      <button class="btn-go" id="bRgt">右转 E</button>
+    </div>
+    <div class="adj"><label>时间 ms</label><button id="msM">−</button><span class="val" id="msV">500</span><button id="msP">＋</button></div>
+  </div>
+
+  <!-- 云台左右 A1 -->
+  <div class="card">
+    <h2>摄像机 左右 (A 1, 0-180°)</h2>
+    <div class="b2">
+      <button class="btn-go" id="a1L">← 左</button>
+      <button class="btn-go" id="a1R">右 →</button>
+      <button id="a1C">居中 (90°)</button>
+      <span class="hint" style="align-self:center;text-align:center">角度 <b id="a1V" style="color:var(--txt)">90</b>°</span>
+    </div>
+    <div class="adj"><label>步进 °</label><button id="stM">−</button><span class="val" id="stV">10</span><button id="stP">＋</button></div>
+    <div class="adj"><label>速度 %</label><button id="spM">−</button><span class="val" id="spV">30</span><button id="spP">＋</button></div>
+  </div>
+
+  <!-- 云台上下 A2 -->
+  <div class="card">
+    <h2>摄像机 上下 (A 2, 0-180°)</h2>
+    <div class="b2">
+      <button class="btn-go" id="a2U">↑ 上</button>
+      <button class="btn-go" id="a2D">下 ↓</button>
+      <button id="a2C">居中 (90°)</button>
+      <span class="hint" style="align-self:center;text-align:center">角度 <b id="a2V" style="color:var(--txt)">90</b>°</span>
+    </div>
+    <div class="adj"><label>步进 °</label><button id="t2M">−</button><span class="val" id="t2V">10</span><button id="t2P">＋</button></div>
+    <div class="adj"><label>速度 %</label><button id="t2sM">−</button><span class="val" id="t2sV">30</span><button id="t2sP">＋</button></div>
+  </div>
+
+  <!-- 大臂 R3 -->
+  <div class="card">
+    <h2>大臂 上下 (R 3, 正=下 负=上)</h2>
+    <div class="b2">
+      <button class="btn-go" id="armU">↑ 上</button>
+      <button class="btn-go" id="armD">下 ↓</button>
+      <button id="armS">停止 (S 3)</button>
+      <span class="hint" style="align-self:center;text-align:center">累计 <b id="armV" style="color:var(--txt)">0</b>°</span>
+    </div>
+    <div class="adj"><label>角度 °</label><button id="amM">−</button><span class="val" id="amV">2</span><button id="amP">＋</button></div>
+    <div class="adj"><label>速度 %</label><button id="apM">−</button><span class="val" id="apV">50</span><button id="apP">＋</button></div>
+  </div>
+
+  <!-- 小臂 G474 -->
+  <div class="card">
+    <h2>小臂 (G474 FOC, D20/D21 串口)</h2>
+    <div class="b2">
+      <button class="btn-go" id="gQ">查状态 (J)</button>
+      <button class="btn-go" id="gStart">启动 (JS)</button>
+      <button class="btn-go" id="gStop">停止 (JP)</button>
+      <button id="gClr">清故障 (JCLR)</button>
+    </div>
+    <div class="adj"><label>速度 rpm</label><button id="gM">−</button><span class="val" id="gV">300</span><button id="gP">＋</button></div>
+    <div class="adj" style="margin-top:4px">
+      <span class="hint" style="width:100%">state <b id="gState" style="color:var(--txt)">--</b>　故障 <b id="gFlt" style="color:var(--txt)">--</b>　转速 <b id="gRpm" style="color:var(--txt)">--</b> rpm　电流 <b id="gMa" style="color:var(--txt)">--</b> A</span>
+    </div>
+  </div>
+
+  <!-- 超声波 -->
+  <div class="card">
+    <h2>超声波 (SEN0628, 500ms 轮询)</h2>
+    <div class="dist" id="distV">--</div>
+    <div class="sensor-line">
+      <span id="distState">未检测到数据</span>
+      <span>低于阈值时 F 前进被拦</span>
+    </div>
+    <div class="adj"><label>阈值 U</label><button id="thM">−</button><span class="val" id="thV">100</span><button id="thP">＋</button></div>
+    <div class="adj"><label>屏幕亮度</label><button id="blM">−</button><span class="val" id="blV">153</span><button id="blP">＋</button></div>
+    <div class="sensor-line"><span>背光 Q (默认153=60%, 0=灭)</span></div>
+  </div>
+
+  <!-- 急停 + 日志 -->
+  <div class="card">
+    <h2>急停</h2>
+    <button class="btn-stop" id="bStop" style="width:100%">S 全停 (电机 + 舵机安全位)</button>
+  </div>
+
+  <div class="card full">
+    <h2>串口日志 (115200, 选 D0/D1 适配器端口 — PC USB-C 口只出不进)</h2>
+    <div style="display:flex;gap:8px;margin-bottom:8px">
+      <button id="btnClear">清空</button>
+    </div>
+    <div class="logbox" id="log"></div>
+  </div>
+</div>
+
+<script>
+/* ---------- 状态 ---------- */
+let port = null, reader = null, writer = null, connected = false, pollTimer = null;
+let a1 = 90, a2 = 90, arm = 0;          // 云台角度 / 大臂累计角
+let ms = 500, st = 10, t2 = 10, sp = 30, am = 2, ap = 50, thr = 100, gV = 300, bl = 153;
+let dist = null, blocked = false, lastPollMs = 0;
+
+const $ = id => document.getElementById(id);
+let logLines = [];
+function log2(msg, cls) {
+  const d = new Date().toTimeString().slice(0, 8);
+  logLines.push([d, msg, cls]);
+  if (logLines.length > 600) logLines.splice(0, logLines.length - 400);
+  renderLog();
+}
+function renderLog() {
+  const el = $('log');
+  el.innerHTML = logLines.map(([t, m, c]) =>
+    `<span class="${c || ''}">${t}  ${m.replace(/&/g,'&amp;').replace(/</g,'&lt;')}</span>`).join('\n');
+  el.scrollTop = el.scrollHeight;
+}
+
+/* ---------- 串口 ---------- */
+async function connect() {
+  if (!navigator.serial) { alert('当前浏览器不支持 Web Serial, 请用 Chrome / Edge 打开'); return; }
+  try {
+    port = await navigator.serial.requestPort();
+    await port.open({ baudRate: 115200 });
+    connected = true;
+    $('dotLink').className = 'dot on';
+    $('linkTxt').textContent = '已连接';
+    $('btnConn').textContent = '断开';
+    setEnabled(true);
+    writer = port.writable ? port.writable.getWriter() : null;
+    if (!writer) log2('警告: 该端口不可写 (选错端口?)', 'warn');
+    readLoop();
+    lastPollMs = Date.now();
+    sendRaw('I', true);   // 立即发一次: 1秒内应看到 RX 状态行, 没有 = 端口选错
+    clearInterval(pollTimer);
+    pollTimer = setInterval(() => { if (connected && !document.hidden) { lastPollMs = Date.now(); sendRaw('I', true); } }, 2000);
+    log2('连接成功, 每2秒自动发 I (1秒内没收到 RX 状态行 = 可能选错端口)', 'warn');
+  } catch (e) { log2('连接取消/失败: ' + e, 'warn'); }
+}
+function disconnect() {
+  connected = false;
+  clearInterval(pollTimer);
+  $('dotLink').className = 'dot';
+  $('linkTxt').textContent = '未连接';
+  $('btnConn').textContent = '连接';
+  setEnabled(false);
+  try { reader?.releaseLock(); } catch (e) {}
+  try { writer?.releaseLock(); } catch (e) {}
+  writer = null;
+  try { port?.close(); } catch (e) {}
+  port = null;
+}
+async function readLoop() {
+  const dec = new TextDecoder();
+  let buf = '';
+  try {
+    reader = port.readable.getReader();
+    while (connected) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, i).replace(/\r$/, '');
+        buf = buf.slice(i + 1);
+        if (line.trim()) onLine(line);
+      }
+    }
+  } catch (e) { if (connected) log2('读取中断: ' + e, 'warn'); }
+}
+function sendRaw(cmd, silent) {
+  if (!writer || !connected) return;
+  const data = new TextEncoder().encode(cmd + '\n');
+  writer.write(data).then(() => {}, e => log2('发送失败: ' + e, 'warn'));
+  if (!silent) log2('TX  ' + cmd, 'tx');
+}
+function send(cmd) { sendRaw(cmd, false); }
+
+/* ---------- 解析 ---------- */
+function onLine(line) {
+  let m;
+  if ((m = line.match(/最小距离=(\d+)/))) { dist = +m[1]; blocked = false; }
+  else if (line.includes('未检测到')) { dist = null; blocked = false; }
+  else if ((m = line.match(/拦截[:：]\s*最小距离\s*(\d+)\s*<\s*阈值\s*(\d+)/))) { dist = +m[1]; thr = +m[2]; blocked = true; }
+  else if ((m = line.match(/阈值=(\d+)/))) { thr = +m[1]; updateSensor(); }
+  else if ((m = line.match(/小臂G474: state=(\d+) flt=(\d+) tgt=\d+ rpm cur=(-?\d+)A cur=(\d+)/))) {
+    $('gState').textContent = m[1]; $('gFlt').textContent = m[2];
+    $('gRpm').textContent = m[3]; $('gMa').textContent = m[4];
+  }
+  else if (line.includes('小臂G474: 无状态行')) { $('gState').textContent = '--'; }
+  else if ((m = line.match(/背光[:：]\s*(\d+)/))) { bl = +m[1]; $('blV').textContent = bl; }
+  else if (line.includes('=== HOME_AI_BOT')) { log2('RX  [banner] 固件已连接', 'warn'); return; }
+  /* 轮询产生的状态行: 未勾选则不刷日志 */
+  const isPoll = Date.now() - lastPollMs < 1500;
+  if (!(isPoll && !$('chkPollLog').checked)) log2('RX  ' + line, 'rx');
+  updateSensor();
+}
+function updateSensor() {
+  const d = $('distV');
+  if (dist === null) {
+    d.textContent = '--';
+    d.className = 'dist';
+    $('distState').textContent = '未检测到数据 (避障停用, F 不拦)';
+    $('dotSen').className = 'dot';
+  } else {
+    d.textContent = dist;
+    d.className = 'dist' + (blocked ? ' warn' : '');
+    $('distState').textContent = blocked ? ('拦截中! < 阈值 ' + thr + ', F 不发') : ('正常 (阈值 ' + thr + ')');
+    $('dotSen').className = blocked ? 'dot block' : 'dot on';
+  }
+  $('thV').textContent = thr;
+}
+function setEnabled(on) {
+  document.querySelectorAll('button').forEach(b => { if (b.id !== 'btnConn') b.disabled = !on; });
+  $('btnConn').disabled = false;
+}
+
+/* ---------- 命令 ---------- */
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+$('bFwd').onclick = () => send('F ' + ms);
+$('bBack').onclick = () => send('B ' + ms);
+$('bLft').onclick  = () => send('N ' + ms);
+$('bRgt').onclick  = () => send('E ' + ms);
+$('bStop').onclick = () => send('S');
+$('a1L').onclick = () => { a1 = clamp(a1 - st, 0, 180); $('a1V').textContent = a1; send(`A 1 ${a1} ${sp}`); };
+$('a1R').onclick = () => { a1 = clamp(a1 + st, 0, 180); $('a1V').textContent = a1; send(`A 1 ${a1} ${sp}`); };
+$('a1C').onclick = () => { a1 = 90; $('a1V').textContent = a1; send(`A 1 90 ${sp}`); };
+$('a2U').onclick = () => { a2 = clamp(a2 - t2, 0, 180); $('a2V').textContent = a2; send(`A 2 ${a2} ${sp}`); };
+$('a2D').onclick = () => { a2 = clamp(a2 + t2, 0, 180); $('a2V').textContent = a2; send(`A 2 ${a2} ${sp}`); };
+$('a2C').onclick = () => { a2 = 90; $('a2V').textContent = a2; send(`A 2 90 ${sp}`); };
+$('armU').onclick = () => { arm = clamp(arm - am, -90, 90); $('armV').textContent = arm; send(`R 3 -${am} ${ap}`); };
+$('armD').onclick = () => { arm = clamp(arm + am, -90, 90); $('armV').textContent = arm; send(`R 3 ${am} ${ap}`); };
+$('armS').onclick = () => { send('S 3'); arm = 0; $('armV').textContent = 0; };
+$('gQ').onclick = () => send('J');
+$('gStart').onclick = () => send('JS ' + gV);
+$('gStop').onclick = () => send('JP');
+$('gClr').onclick = () => send('JCLR');
+$('gM').onclick = () => { gV = clamp(gV - 50, 0, 1000); $('gV').textContent = gV; };
+$('gP').onclick = () => { gV = clamp(gV + 50, 0, 1000); $('gV').textContent = gV; };
+$('thM').onclick = () => { thr = clamp(thr - 10, 10, 2000); $('thV').textContent = thr; };
+$('thP').onclick = () => { thr = clamp(thr + 10, 10, 2000); $('thV').textContent = thr; send('U ' + thr); };
+$('blM').onclick = () => { bl = clamp(bl - 20, 0, 255); $('blV').textContent = bl; send('Q ' + bl); };
+$('blP').onclick = () => { bl = clamp(bl + 20, 0, 255); $('blV').textContent = bl; send('Q ' + bl); };
+/* 加减号 */
+$('msM').onclick = () => { ms = clamp(ms - 100, 50, 2000); $('msV').textContent = ms; };
+$('msP').onclick = () => { ms = clamp(ms + 100, 50, 2000); $('msV').textContent = ms; };
+$('stM').onclick = () => { st = clamp(st - 5, 5, 60); $('stV').textContent = st; };
+$('stP').onclick = () => { st = clamp(st + 5, 5, 60); $('stV').textContent = st; };
+function syncSp() { $('spV').textContent = sp; $('t2sV').textContent = sp; }
+$('spM').onclick = () => { sp = clamp(sp - 5, 10, 100); syncSp(); };
+$('spP').onclick = () => { sp = clamp(sp + 5, 10, 100); syncSp(); };
+$('t2sM').onclick = () => { sp = clamp(sp - 5, 10, 100); syncSp(); };
+$('t2sP').onclick = () => { sp = clamp(sp + 5, 10, 100); syncSp(); };
+$('t2M').onclick = () => { t2 = clamp(t2 - 5, 5, 60); $('t2V').textContent = t2; };
+$('t2P').onclick = () => { t2 = clamp(t2 + 5, 5, 60); $('t2V').textContent = t2; };
+$('amM').onclick = () => { am = clamp(am - 1, 1, 30); $('amV').textContent = am; };
+$('amP').onclick = () => { am = clamp(am + 1, 1, 30); $('amV').textContent = am; };
+$('apM').onclick = () => { ap = clamp(ap - 5, 50, 100); $('apV').textContent = ap; };
+$('apP').onclick = () => { ap = clamp(ap + 5, 50, 100); $('apV').textContent = ap; };
+$('btnClear').onclick = () => { logLines = []; renderLog(); };
+$('btnConn').onclick = () => connected ? disconnect() : connect();
+setEnabled(false);
+</script>
+</body>
+</html>

@@ -7,3 +7,5 @@ python/models/*.part
 python/data/feedback_samples.csv
 .DS_Store
 ._*
+# Arduino 临时编译目录
+*.tmpdir/

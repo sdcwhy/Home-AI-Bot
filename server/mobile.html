@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>HOME_AI_BOT 手机控制</title>
+<style>
+:root{--bg:#0d1117;--panel:#161b22;--line:#2d3644;--txt:#e6edf3;--dim:#8b98a9;
+  --blue:#2563eb;--green:#16a34a;--greenbg:#052e16;--red:#dc2626;--yellow:#ca8a04}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--txt);font:15px/1.4 "Microsoft YaHei",sans-serif;
+  display:flex;flex-direction:column;touch-action:manipulation;overscroll-behavior:none;
+  user-select:none;-webkit-user-select:none}
+header{display:flex;align-items:center;gap:10px;padding:6px 10px;background:var(--panel);border-bottom:1px solid var(--line)}
+header .ttl{font-size:15px;font-weight:700}
+.dot{width:10px;height:10px;border-radius:50%;background:#555;flex:none}
+.dot.on{background:var(--green)} .dot.err{background:var(--red)}
+.hchip{font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums}
+.hchip b{color:var(--txt);font-size:15px}
+.hchip.warn b{color:var(--red)}
+.spacer{flex:1}
+.bstop{background:var(--red);color:#fff;border:none;border-radius:10px;padding:9px 20px;
+  font-size:17px;font-weight:700}
+main{flex:1;display:flex;min-height:0}
+/* 摇杆区 */
+.joybox{width:46%;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:8px;padding:8px;background:var(--panel);border-right:1px solid var(--line)}
+.joypad{position:relative;width:min(72vw,300px);aspect-ratio:1;border-radius:50%;
+  background:#1c2430;border:2px solid var(--line);touch-action:none}
+.joypad .ring{position:absolute;inset:22%;border-radius:50%;border:1px dashed #33405a}
+.knob{position:absolute;left:50%;top:50%;width:34%;aspect-ratio:1;border-radius:50%;
+  background:radial-gradient(circle at 35% 35%,#4a5a75,#2a3444);border:2px solid #5a6d8c;
+  transform:translate(-50%,-50%);box-shadow:0 4px 14px #0009}
+.bstopmid{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:26%;aspect-ratio:1;
+  border-radius:50%;background:var(--red);color:#fff;border:3px solid #7f1d1d;
+  font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.joypad.held .knob{background:radial-gradient(circle at 35% 35%,#3f6d3f,#1f3d1f);border-color:#4a8c4a}
+.joyhint{color:var(--dim);font-size:12px}
+/* 部位区 */
+.parts{flex:1;display:flex;flex-direction:column;min-width:0;padding:8px;gap:8px}
+.tabs{display:flex;gap:6px}
+.tab{flex:1;padding:9px 4px;text-align:center;border-radius:10px;border:1.5px solid var(--line);
+  background:var(--panel);font-size:14px;color:var(--dim);cursor:pointer}
+.tab.on{background:var(--greenbg);border-color:var(--green);color:#4ade80;font-weight:700}
+.panels{flex:1;display:flex;flex-direction:column;min-height:0}
+.panel{display:none;flex:1;flex-direction:column;gap:8px;padding:10px;border-radius:12px;
+  border:1.5px solid var(--line);background:var(--panel)}
+.panel.on{display:flex;border-color:var(--green);background:var(--greenbg)}
+.pb{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pb button,.pb2 button{background:#232b36;color:var(--txt);border:1px solid var(--line);
+  border-radius:10px;padding:14px 0;font-size:17px;touch-action:none}
+.pb button.big{font-size:22px;padding:22px 0}
+.pb button:active{background:#2f3a48}
+.pb button.go{background:var(--blue);border-color:#3b82f6}
+.pb button.warn{background:#3f2d12;border-color:#7a5a1e}
+.adj{display:flex;align-items:center;gap:8px}
+.adj label{color:var(--dim);font-size:13px;width:64px}
+.adj .val{min-width:64px;text-align:center;font-variant-numeric:tabular-nums;background:#0d1319;
+  border:1px solid var(--line);border-radius:8px;padding:5px 0;font-size:15px}
+.adj button{width:44px;height:36px;background:#232b36;color:var(--txt);border:1px solid var(--line);
+  border-radius:8px;font-size:16px}
+.stat{color:var(--dim);font-size:13px}
+.stat b{color:var(--txt);font-size:16px}
+.bigdist{font-size:34px;text-align:center;font-variant-numeric:tabular-nums}
+.bigdist.warn{color:var(--red)}
+/* 日志条 */
+footer{background:var(--panel);border-top:1px solid var(--line)}
+.ftitle{padding:4px 10px;font-size:12px;color:var(--dim);display:flex;justify-content:space-between}
+.log{height:56px;overflow-y:auto;font:11px/1.6 Consolas,monospace;padding:0 10px 4px;
+  white-space:pre-wrap;word-break:break-all;color:#9fb0c3}
+/* 竖屏提示 */
+.rot{display:none;position:fixed;inset:0;background:var(--bg);z-index:9;
+  align-items:center;justify-content:center;text-align:center;font-size:18px;color:var(--dim);padding:30px}
+@media (orientation:portrait){ .rot{display:flex} }
+</style>
+</head>
+<body>
+<div class="rot">请横屏使用 📱<br><br>HOME_AI_BOT 手机控制<br><small>横过来操作更顺手</small></div>
+<header>
+  <span class="dot" id="dot"></span><span class="hchip" id="connTxt">连接中…</span>
+  <span class="hchip" id="distChip">D <b>--</b></span>
+  <span class="hchip" id="thrChip">阈值 <b>100</b></span>
+  <span class="hchip" id="armChip">小臂 <b>--</b></span>
+  <span class="spacer"></span>
+  <button class="bstop" id="bAllStop">S 全停</button>
+</header>
+<main>
+  <div class="joybox">
+    <div class="joypad" id="joypad">
+      <div class="ring"></div>
+      <div class="knob" id="knob"></div>
+      <div class="bstopmid" id="bJoyStop">停</div>
+    </div>
+    <div class="joyhint">摇杆: 前后左右 (底盘) · 松手自动停 · 中红钮=S全停</div>
+  </div>
+  <div class="parts">
+    <div class="tabs">
+      <div class="tab" data-p="a1">云台左右</div>
+      <div class="tab" data-p="a2">云台上下</div>
+      <div class="tab" data-p="arm">大臂</div>
+      <div class="tab" data-p="g4">小臂</div>
+      <div class="tab" data-p="sen">超声波</div>
+    </div>
+    <div class="panels">
+      <!-- 云台左右 -->
+      <div class="panel" id="p-a1">
+        <div class="pb">
+          <button class="big go" id="a1L">◀ 左</button>
+          <button class="big go" id="a1R">右 ▶</button>
+        </div>
+        <div class="adj"><label>步进°</label><button id="stM">−</button><span class="val" id="stV">10</span><button id="stP">＋</button></div>
+        <div class="adj"><label>速度%</label><button id="spM">−</button><span class="val" id="spV">30</span><button id="spP">＋</button></div>
+        <div class="stat">角度 <b id="a1V">90</b>° · A1 通道 (摄像机左右)</div>
+      </div>
+      <!-- 云台上下 -->
+      <div class="panel" id="p-a2">
+        <div class="pb">
+          <button class="big go" id="a2U">▲ 上</button>
+          <button class="big go" id="a2D">下 ▼</button>
+        </div>
+        <div class="adj"><label>步进°</label><button id="t2M">−</button><span class="val" id="t2V">10</span><button id="t2P">＋</button></div>
+        <div class="stat">角度 <b id="a2V">90</b>° · A2 通道 (摄像机上下)</div>
+      </div>
+      <!-- 大臂 -->
+      <div class="panel" id="p-arm">
+        <div class="pb">
+          <button class="big go" id="armU">▲ 上</button>
+          <button class="big go" id="armD">下 ▼</button>
+          <button class="big warn" id="armS" style="grid-column:1/-1">大臂停止 (S 3)</button>
+        </div>
+        <div class="adj"><label>角度°</label><button id="amM">−</button><span class="val" id="amV">2</span><button id="amP">＋</button></div>
+        <div class="stat">累计 <b id="armV">0</b>° · R3 通道 (正=下 负=上)</div>
+      </div>
+      <!-- 小臂 -->
+      <div class="panel" id="p-g4">
+        <div class="pb">
+          <button class="big go" id="gStart">启动 (JS)</button>
+          <button class="big warn" id="gStop">停止 (JP)</button>
+          <button class="big" id="gClr">清故障 (JCLR)</button>
+          <button class="big" id="gQ">查状态 (J)</button>
+        </div>
+        <div class="adj"><label>rpm</label><button id="gM">−</button><span class="val" id="gV">300</span><button id="gP">＋</button></div>
+        <div class="stat">state <b id="gState">--</b> 故障 <b id="gFlt">--</b> 转速 <b id="gRpm">--</b> rpm 电流 <b id="gMa">--</b> A</div>
+      </div>
+      <!-- 超声波 -->
+      <div class="panel" id="p-sen">
+        <div class="bigdist" id="bigDist">--</div>
+        <div class="stat" id="senState">未检测到数据</div>
+        <div class="adj"><label>阈值 U</label><button id="thM">−</button><span class="val" id="thV">100</span><button id="thP">＋</button></div>
+        <div class="adj"><label>屏幕亮度</label><button id="blM">−</button><span class="val" id="blV">153</span><button id="blP">＋</button></div>
+        <div class="stat">低于阈值时 F 前进被拦 · 亮度 Q (默认153=60%)</div>
+      </div>
+    </div>
+  </div>
+</main>
+<footer>
+  <div class="ftitle"><span>串口日志 (服务器每2s自动发I)</span><span id="conn2"></span></div>
+  <div class="log" id="log"></div>
+</footer>
+<script>
+/* ---------- 状态 ---------- */
+let a1 = 90, a2 = 90, arm = 0;
+let st = 10, t2 = 10, sp = 30, am = 2, gv = 300, thr = 100, bl = 153;
+let dist = null, blocked = false;
+const $ = id => document.getElementById(id);
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+/* ---------- 发送/接收 ---------- */
+function send(cmd) {
+  fetch('/cmd', { method: 'POST', body: cmd }).catch(() => setConn(false));
+  log('TX  ' + cmd, 'tx');
+}
+const es = new EventSource('/stream');
+es.onopen = () => setConn(true);
+es.onmessage = e => { const line = e.data; if (line === ':hb') return; onLine(line); log('RX  ' + line); };
+es.onerror = () => setConn(false);
+function setConn(ok) {
+  $('dot').className = 'dot ' + (ok ? 'on' : 'err');
+  $('connTxt').textContent = ok ? '已连接' : '断开重连中…';
+  $('conn2').textContent = ok ? '●' : '○';
+}
+function onLine(line) {
+  let m;
+  if ((m = line.match(/最小距离=(\d+)/))) {
+    dist = +m[1]; blocked = line.includes('前进被拦');
+  } else if (line.includes('未检测到')) { dist = null; blocked = false; }
+  else if ((m = line.match(/拦截[:：]\s*最小距离\s*(\d+)\s*<\s*阈值\s*(\d+)/))) {
+    dist = +m[1]; thr = +m[2]; blocked = true;
+  }
+  if ((m = line.match(/阈值=(\d+)/))) thr = +m[1];
+  if ((m = line.match(/背光[:：]\s*(\d+)/))) { bl = +m[1]; $('blV').textContent = bl; }
+  if ((m = line.match(/小臂G474: state=(\d+) flt=(\d+) tgt=\d+ rpm cur=(-?\d+)A cur=(\d+)/))) {
+    $('gState').textContent = m[1]; $('gFlt').textContent = m[2];
+    $('gRpm').textContent = m[3]; $('gMa').textContent = m[4];
+  }
+  else if (line.includes('小臂G474: 无状态行')) $('gState').textContent = '--';
+  render();
+}
+function render() {
+  const d = $('distChip'), b = $('bigDist');
+  d.innerHTML = 'D <b>' + (dist === null ? '--' : dist) + '</b>' + (blocked ? ' <span style="color:var(--red)">被拦</span>' : '');
+  d.className = 'hchip' + (blocked ? ' warn' : '');
+  b.textContent = dist === null ? '--' : dist;
+  b.className = 'bigdist' + (blocked ? ' warn' : '');
+  $('thrChip').innerHTML = '阈值 <b>' + thr + '</b>';
+  $('thV').textContent = thr;
+  $('armChip').innerHTML = '小臂 <b>' + ($('gRpm').textContent === '--' ? '--' : $('gRpm').textContent + 'rpm') + '</b>';
+  $('senState').textContent = dist === null ? '未检测到数据 (避障停用)'
+    : (blocked ? ('拦截中! < 阈值 ' + thr) : ('正常 (阈值 ' + thr + ')'));
+}
+function log(msg) {
+  const el = $('log');
+  el.textContent += new Date().toTimeString().slice(0, 8) + '  ' + msg + '\n';
+  const lines = el.textContent.split('\n');
+  if (lines.length > 120) el.textContent = lines.slice(-80).join('\n');
+  el.scrollTop = el.scrollHeight;
+}
+
+/* ---------- 部位选择 (选中变绿) ---------- */
+function selectPart(k) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.p === k));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.id === 'p-' + k));
+}
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => selectPart(t.dataset.p)));
+selectPart('a1');
+
+/* ---------- 按住连动 (点按=一步, 按住=每320ms一步) ---------- */
+function hold(el, fn) {
+  let iv = null;
+  el.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    fn();
+    if (navigator.vibrate) navigator.vibrate(12);
+    iv = setInterval(fn, 320);
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev =>
+    el.addEventListener(ev, () => { if (iv) { clearInterval(iv); iv = null; } }));
+}
+function tap(el, fn) {
+  el.addEventListener('pointerdown', e => { e.preventDefault(); fn(); if (navigator.vibrate) navigator.vibrate(12); });
+}
+/* ---------- 云台/大臂/小臂 按钮 ---------- */
+hold($('a1L'), () => { a1 = clamp(a1 - st, 0, 180); $('a1V').textContent = a1; send(`A 1 ${a1} ${sp}`); });
+hold($('a1R'), () => { a1 = clamp(a1 + st, 0, 180); $('a1V').textContent = a1; send(`A 1 ${a1} ${sp}`); });
+hold($('a2U'), () => { a2 = clamp(a2 - t2, 0, 180); $('a2V').textContent = a2; send(`A 2 ${a2} ${sp}`); });
+hold($('a2D'), () => { a2 = clamp(a2 + t2, 0, 180); $('a2V').textContent = a2; send(`A 2 ${a2} ${sp}`); });
+hold($('armU'), () => { arm = clamp(arm - am, -90, 90); $('armV').textContent = arm; send(`R 3 -${am} ${sp}`); });
+hold($('armD'), () => { arm = clamp(arm + am, -90, 90); $('armV').textContent = arm; send(`R 3 ${am} ${sp}`); });
+tap($('armS'), () => { send('S 3'); arm = 0; $('armV').textContent = 0; });
+tap($('gStart'), () => send('JS ' + gv));
+tap($('gStop'), () => send('JP'));
+tap($('gClr'), () => send('JCLR'));
+tap($('gQ'), () => send('J'));
+tap($('thM'), () => { thr = clamp(thr - 10, 10, 2000); send('U ' + thr); });
+tap($('thP'), () => { thr = clamp(thr + 10, 10, 2000); send('U ' + thr); });
+tap($('blM'), () => { bl = clamp(bl - 20, 0, 255); $('blV').textContent = bl; send('Q ' + bl); });
+tap($('blP'), () => { bl = clamp(bl + 20, 0, 255); $('blV').textContent = bl; send('Q ' + bl); });
+/* 步进/速度加减 */
+tap($('stM'), () => { st = clamp(st - 5, 5, 60); $('stV').textContent = st; });
+tap($('stP'), () => { st = clamp(st + 5, 5, 60); $('stV').textContent = st; });
+tap($('t2M'), () => { t2 = clamp(t2 - 5, 5, 60); $('t2V').textContent = t2; });
+tap($('t2P'), () => { t2 = clamp(t2 + 5, 5, 60); $('t2V').textContent = t2; });
+tap($('spM'), () => { sp = clamp(sp - 5, 10, 100); $('spV').textContent = sp; });
+tap($('spP'), () => { sp = clamp(sp + 5, 10, 100); $('spV').textContent = sp; });
+tap($('amM'), () => { am = clamp(am - 1, 1, 30); $('amV').textContent = am; });
+tap($('amP'), () => { am = clamp(am + 1, 1, 30); $('amV').textContent = am; });
+tap($('gM'), () => { gv = clamp(gv - 50, 0, 1000); $('gV').textContent = gv; });
+tap($('gP'), () => { gv = clamp(gv + 50, 0, 1000); $('gV').textContent = gv; });
+tap($('bAllStop'), () => send('S'));
+render();
+
+/* ---------- 摇杆 (底盘 F/B/N/E, 松手=自动停) ---------- */
+const pad = $('joypad'), knob = $('knob');
+const joy = { x: 0, y: 0 };
+let dragging = false;
+function joyMove(e) {
+  const r = pad.getBoundingClientRect();
+  let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+  const m = r.width / 2 - 20;
+  const d = Math.hypot(dx, dy);
+  if (d > m) { dx = dx / d * m; dy = dy / d * m; }
+  knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+  joy.x = dx / m; joy.y = dy / m;
+}
+pad.addEventListener('pointerdown', e => {
+  if (e.target === $('bJoyStop')) return;
+  dragging = true; pad.classList.add('held');
+  pad.setPointerCapture(e.pointerId);
+  joyMove(e);
+});
+pad.addEventListener('pointermove', e => { if (dragging) joyMove(e); });
+['pointerup', 'pointercancel'].forEach(ev => pad.addEventListener(ev, () => {
+  dragging = false; pad.classList.remove('held');
+  knob.style.transform = 'translate(-50%,-50%)';
+  joy.x = 0; joy.y = 0;
+}));
+tap($('bJoyStop'), () => send('S'));
+/* 350ms 一拍: y 轴优先 (前后), 否则 x 轴 (左右); 固件 500ms 自动停 -> 连续重发=持续跑 */
+setInterval(() => {
+  const dz = 0.25;
+  let cmd = null;
+  if (joy.y < -dz) cmd = 'F ' + 500;
+  else if (joy.y > dz) cmd = 'B ' + 500;
+  else if (joy.x > dz) cmd = 'E ' + 500;
+  else if (joy.x < -dz) cmd = 'N ' + 500;
+  if (cmd) send(cmd);
+}, 350);
+</script>
+</body>
+</html>
