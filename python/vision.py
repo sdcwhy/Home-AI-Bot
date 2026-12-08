@@ -146,12 +146,42 @@ def open_camera(camera: int, width: int, height: int):
     if not cap.isOpened():
         cap.release()
         raise RuntimeError(f"无法打开摄像头 {camera}（/dev/video{camera}）：请确认没有被其它应用占用"
-                           f"（例如 03 的 App 还在运行），序号不对时改 main.py 的 CAMERA_INDEX")
+                           f"（例如 03 的 App 还在运行）；序号不对会自动重扫（find_camera_index）")
     cap.set(cv2.CAP_PROP_FRAME_WIDTH, width)
     cap.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
     cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
     cap.set(cv2.CAP_PROP_FPS, 20)
     return cap
+
+
+def find_camera_index(prefer: int | None = None, width: int = 640, height: int = 480) -> int:
+    """找可打开的 USB 摄像头序号：先试 prefer，再扫 /dev/video*（跳过 venus 解码器/编码器）。
+    返回第一个能读到帧的序号；全部失败抛 RuntimeError（未连接 / 未供电 / 被占用）。"""
+    import os
+    cands: list[int] = []
+    if prefer is not None:
+        cands.append(int(prefer))
+    for i in range(10):
+        if i in cands or not os.path.exists(f"/dev/video{i}"):
+            continue
+        try:
+            with open(f"/sys/class/video4linux/video{i}/name", encoding="ascii") as f:
+                if "venus" in f.read().lower():
+                    continue
+        except OSError:
+            pass
+        cands.append(i)
+    for i in cands:
+        cap = cv2.VideoCapture(i)
+        if cap.isOpened():
+            ok, _ = cap.read()
+            cap.release()
+            if ok:
+                return i
+        else:
+            cap.release()
+    names = "、".join(f"/dev/video{i}" for i in cands)
+    raise RuntimeError(f"找不到可打开的 USB 摄像头（试过 {names}）：请检查摄像头是否插好/供电/被其它应用占用")
 
 
 # ---------------------------------------------------------------- 绘制

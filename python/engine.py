@@ -18,7 +18,7 @@ from config import EMOTION_COLORS, EMOTION_NAMES, EMOTION_NEUTRAL
 from emotion import EmotionDetector, blendshape_dict
 from health import HealthManager
 from posture import PostureAnalyzer
-from vision import draw_face, draw_pose, make_face_worker, make_pose_worker, open_camera
+from vision import draw_face, draw_pose, find_camera_index, make_face_worker, make_pose_worker, open_camera
 
 EMIT_INTERVAL = 0.4  # 推送状态给网页的最小间隔（秒）
 
@@ -261,13 +261,24 @@ class Engine:
             self._emit("activity_detected", pending)
 
     # ------------------------------------------------------------ 主循环
+    def _open_cam(self):
+        """打开 USB 摄像头：先用当前序号，失败自动重扫 /dev/video*（USB 热插拔会重枚举序号）。"""
+        try:
+            return open_camera(self.camera, self.width, self.height)
+        except RuntimeError:
+            idx = find_camera_index(self.camera, self.width, self.height)
+            if idx != self.camera:
+                print(f"[engine] 摄像头序号变化：{self.camera} -> {idx}（自动重扫）", flush=True)
+                self.camera = idx
+            return open_camera(idx, self.width, self.height)
+
     def _session(self) -> None:
         workers = []
         cap = None
         try:
             self._set_status(f"准备{self.source_label} / 模型…")
             # 先开视频源：打不开时不用白加载模型
-            cap = self._open_source() if self._open_source else open_camera(self.camera, self.width, self.height)
+            cap = self._open_source() if self._open_source else self._open_cam()
             face_w = make_face_worker(self.face_max_fps)
             workers.append(face_w)
             pose_w = make_pose_worker(self.pose_max_fps)

@@ -209,11 +209,11 @@
             <div class="card" id="cam-card">
                 <h3>摄像头源</h3>
                 <div class="cam-src-row">
-                    <label><input type="radio" name="cam-src" value="usb"> USB 摄像头</label>
-                    <label><input type="radio" name="cam-src" value="stream" checked> 网络摄像头</label>
+                    <label><input type="radio" name="cam-src" value="usb" checked> USB 摄像头</label>
+                    <label><input type="radio" name="cam-src" value="stream"> 网络摄像头</label>
                 </div>
-                <div class="robot-adj" id="cam-usb-row" style="display:none"><label>序号</label><input id="cam-idx" type="number" value="2" min="0" max="8"></div>
-                <div class="robot-adj" id="cam-url-row"><label>地址</label><input id="cam-url" type="text" value="http://192.168.1.2:8554/stream.mjpg"></div>
+                <div class="robot-adj" id="cam-usb-row"><label>序号</label><input id="cam-idx" type="number" value="2" min="0" max="8"></div>
+                <div class="robot-adj" id="cam-url-row" style="display:none"><label>地址</label><input id="cam-url" type="text" value="http://192.168.1.2:8554/stream.mjpg"></div>
                 <button id="cam-apply" class="demo-btn cam-apply">应用</button>
             </div>
 
